@@ -14,11 +14,12 @@ describe("categoriesApi.list", () => {
     };
     const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: paginated });
 
-    const result = await categoriesApi.list();
+    const result = await categoriesApi.list("en");
 
     expect(get).toHaveBeenCalledWith("/categories", {
       params: { limit: 100, sortBy: "displayOrder", sortOrder: "ASC" },
       signal: undefined,
+      headers: { "Accept-Language": "en" },
     });
     expect(result).toBe(paginated);
   });
@@ -29,7 +30,7 @@ describe("categoriesApi.list", () => {
       .mockResolvedValue({ data: { items: [], meta: { page: 1, limit: 100, total: 0, totalPages: 0 } } });
     const controller = new AbortController();
 
-    await categoriesApi.list(controller.signal);
+    await categoriesApi.list("vi", controller.signal);
 
     expect(get).toHaveBeenCalledWith(
       "/categories",

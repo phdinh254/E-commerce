@@ -14,6 +14,7 @@ vi.mock("@/lib/api/product-variants", () => ({ productVariantsApi: { list: vi.fn
 vi.mock("@/lib/api/product-images", () => ({ productImagesApi: { list: vi.fn() } }));
 vi.mock("@/lib/api/product-options", () => ({ productOptionsApi: { list: vi.fn() } }));
 vi.mock("@/lib/api/product-attributes", () => ({ productAttributesApi: { list: vi.fn() } }));
+vi.mock("next-intl", () => ({ useLocale: () => "vi" }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -37,10 +38,10 @@ describe("useProductDetail", () => {
     const { result } = renderHook(() => useProductDetail("tai-nghe"), { wrapper });
 
     await waitFor(() => expect(result.current.product).toEqual(product));
-    await waitFor(() => expect(productVariantsApi.list).toHaveBeenCalledWith("p1", expect.anything()));
+    await waitFor(() => expect(productVariantsApi.list).toHaveBeenCalledWith("p1", "vi", expect.anything()));
     expect(productImagesApi.list).toHaveBeenCalledWith("p1", expect.anything());
-    expect(productOptionsApi.list).toHaveBeenCalledWith("p1", expect.anything());
-    expect(productAttributesApi.list).toHaveBeenCalledWith("p1", expect.anything());
+    expect(productOptionsApi.list).toHaveBeenCalledWith("p1", "vi", expect.anything());
+    expect(productAttributesApi.list).toHaveBeenCalledWith("p1", "vi", expect.anything());
   });
 
   it("does not fetch dependent resources before the product id is known", () => {

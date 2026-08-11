@@ -2,6 +2,8 @@
 
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
+import { useLocale } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
 import { productsApi } from "@/lib/api/products";
 import { productVariantsApi } from "@/lib/api/product-variants";
 import { productImagesApi } from "@/lib/api/product-images";
@@ -31,9 +33,10 @@ const retry = (failureCount: number, error: unknown) => isRetryableError(error) 
  * in parallel once that id is known.
  */
 export function useProductDetail(slug: string) {
+  const locale = normalizeLocale(useLocale());
   const productQuery = useQuery({
-    queryKey: queryKeys.products.detail(slug),
-    queryFn: ({ signal }) => productsApi.getBySlug(slug, signal),
+    queryKey: queryKeys.products.detail(locale, slug),
+    queryFn: ({ signal }) => productsApi.getBySlug(slug, locale, signal),
     enabled: slug.length > 0,
     staleTime: 30_000,
     retry,
@@ -44,8 +47,8 @@ export function useProductDetail(slug: string) {
   const dependentQueries = useQueries({
     queries: [
       {
-        queryKey: productId ? queryKeys.products.variants(productId) : queryKeys.products.variants("pending"),
-        queryFn: ({ signal }: { signal: AbortSignal }) => productVariantsApi.list(productId as string, signal),
+        queryKey: productId ? queryKeys.products.variants(locale, productId) : queryKeys.products.variants(locale, "pending"),
+        queryFn: ({ signal }: { signal: AbortSignal }) => productVariantsApi.list(productId as string, locale, signal),
         enabled: Boolean(productId),
         staleTime: 30_000,
         retry,
@@ -60,15 +63,15 @@ export function useProductDetail(slug: string) {
         retry,
       },
       {
-        queryKey: productId ? queryKeys.products.options(productId) : queryKeys.products.options("pending"),
-        queryFn: ({ signal }: { signal: AbortSignal }) => productOptionsApi.list(productId as string, signal),
+        queryKey: productId ? queryKeys.products.options(locale, productId) : queryKeys.products.options(locale, "pending"),
+        queryFn: ({ signal }: { signal: AbortSignal }) => productOptionsApi.list(productId as string, locale, signal),
         enabled: Boolean(productId),
         staleTime: 30_000,
         retry,
       },
       {
-        queryKey: productId ? queryKeys.products.attributes(productId) : queryKeys.products.attributes("pending"),
-        queryFn: ({ signal }: { signal: AbortSignal }) => productAttributesApi.list(productId as string, signal),
+        queryKey: productId ? queryKeys.products.attributes(locale, productId) : queryKeys.products.attributes(locale, "pending"),
+        queryFn: ({ signal }: { signal: AbortSignal }) => productAttributesApi.list(productId as string, locale, signal),
         enabled: Boolean(productId),
         staleTime: 30_000,
         retry,

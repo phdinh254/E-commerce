@@ -1,4 +1,5 @@
-import { apiClient } from "@/lib/api/client";
+import { apiClient, localeRequestConfig } from "@/lib/api/client";
+import type { AppLocale } from "@/i18n/locale";
 import type { PaginatedProducts, ProductListQuery } from "@/types/catalog";
 import type { ProductDetail } from "@/types/product-detail";
 
@@ -45,11 +46,13 @@ export function buildProductListParams(
 export const productsApi = {
   async list(
     query: ProductListQuery,
+    locale: AppLocale,
     signal?: AbortSignal,
   ): Promise<PaginatedProducts> {
     const response = await apiClient.get<PaginatedProducts>("/products", {
       params: buildProductListParams(query),
       signal,
+      ...localeRequestConfig(locale),
     });
     return response.data;
   },
@@ -60,10 +63,10 @@ export const productsApi = {
    * handles percent-encoding so a slug containing reserved characters can't
    * escape the path segment.
    */
-  async getBySlug(slug: string, signal?: AbortSignal): Promise<ProductDetail> {
+  async getBySlug(slug: string, locale: AppLocale, signal?: AbortSignal): Promise<ProductDetail> {
     const response = await apiClient.get<ProductDetail>(
       `/products/slug/${encodeURIComponent(slug)}`,
-      { signal },
+      { signal, ...localeRequestConfig(locale) },
     );
     return response.data;
   },

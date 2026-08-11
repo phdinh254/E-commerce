@@ -65,11 +65,12 @@ describe("productsApi.list", () => {
     };
     const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: paginated });
 
-    const result = await productsApi.list({ page: 1, search: "áo" });
+    const result = await productsApi.list({ page: 1, search: "áo" }, "en");
 
     expect(get).toHaveBeenCalledWith("/products", {
       params: { page: 1, search: "áo" },
       signal: undefined,
+      headers: { "Accept-Language": "en" },
     });
     expect(result).toBe(paginated);
   });
@@ -80,7 +81,7 @@ describe("productsApi.list", () => {
       .mockResolvedValue({ data: { items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } } });
     const controller = new AbortController();
 
-    await productsApi.list({ page: 1 }, controller.signal);
+    await productsApi.list({ page: 1 }, "vi", controller.signal);
 
     expect(get).toHaveBeenCalledWith(
       "/products",
@@ -90,7 +91,7 @@ describe("productsApi.list", () => {
 
   it("does not swallow errors — rejects when the request fails", async () => {
     vi.spyOn(apiClient, "get").mockRejectedValue(new Error("network down"));
-    await expect(productsApi.list({})).rejects.toThrow("network down");
+    await expect(productsApi.list({}, "vi")).rejects.toThrow("network down");
   });
 });
 
@@ -99,20 +100,23 @@ describe("productsApi.getBySlug", () => {
     const product = { id: "p1", slug: "tai-nghe" };
     const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: product });
 
-    const result = await productsApi.getBySlug("tai-nghe");
+    const result = await productsApi.getBySlug("tai-nghe", "en");
 
-    expect(get).toHaveBeenCalledWith("/products/slug/tai-nghe", { signal: undefined });
+    expect(get).toHaveBeenCalledWith("/products/slug/tai-nghe", {
+      signal: undefined,
+      headers: { "Accept-Language": "en" },
+    });
     expect(result).toBe(product);
   });
 
   it("percent-encodes the slug so it cannot escape the path segment", async () => {
     const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: {} });
 
-    await productsApi.getBySlug("a/../b?x=1");
+    await productsApi.getBySlug("a/../b?x=1", "vi");
 
     expect(get).toHaveBeenCalledWith(
       `/products/slug/${encodeURIComponent("a/../b?x=1")}`,
-      { signal: undefined },
+      { signal: undefined, headers: { "Accept-Language": "vi" } },
     );
   });
 
@@ -120,13 +124,16 @@ describe("productsApi.getBySlug", () => {
     const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: {} });
     const controller = new AbortController();
 
-    await productsApi.getBySlug("tai-nghe", controller.signal);
+    await productsApi.getBySlug("tai-nghe", "vi", controller.signal);
 
-    expect(get).toHaveBeenCalledWith("/products/slug/tai-nghe", { signal: controller.signal });
+    expect(get).toHaveBeenCalledWith("/products/slug/tai-nghe", {
+      signal: controller.signal,
+      headers: { "Accept-Language": "vi" },
+    });
   });
 
   it("does not swallow errors", async () => {
     vi.spyOn(apiClient, "get").mockRejectedValue(new Error("not found"));
-    await expect(productsApi.getBySlug("missing")).rejects.toThrow("not found");
+    await expect(productsApi.getBySlug("missing", "vi")).rejects.toThrow("not found");
   });
 });

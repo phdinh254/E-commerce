@@ -1,17 +1,19 @@
+import { normalizeLocale } from "@/i18n/locale";
+
 export const queryKeys = {
   auth: { me: ["auth", "me"] as const },
   products: {
     all: ["products"] as const,
-    list: (filters: Record<string, unknown>) => ["products", "list", filters] as const,
-    detail: (slug: string) => ["products", "detail", slug] as const,
-    variants: (productId: string) => ["products", "variants", productId] as const,
+    list: (locale: string, filters: Record<string, unknown>) => ["products", "list", normalizeLocale(locale), filters] as const,
+    detail: (locale: string, slug: string) => ["products", "detail", normalizeLocale(locale), slug] as const,
+    variants: (locale: string, productId: string) => ["products", "variants", normalizeLocale(locale), productId] as const,
     images: (productId: string) => ["products", "images", productId] as const,
-    options: (productId: string) => ["products", "options", productId] as const,
-    attributes: (productId: string) => ["products", "attributes", productId] as const,
-    related: (categoryId: string) => ["products", "related", categoryId] as const,
+    options: (locale: string, productId: string) => ["products", "options", normalizeLocale(locale), productId] as const,
+    attributes: (locale: string, productId: string) => ["products", "attributes", normalizeLocale(locale), productId] as const,
+    related: (locale: string, categoryId: string) => ["products", "related", normalizeLocale(locale), categoryId] as const,
   },
   categories: {
-    all: ["categories"] as const,
+    all: (locale: string) => ["categories", normalizeLocale(locale)] as const,
   },
   orders: {
     all: ["orders"] as const,

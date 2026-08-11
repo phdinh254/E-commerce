@@ -9,6 +9,7 @@ import type { PaginatedProducts } from "@/types/catalog";
 vi.mock("@/lib/api/products", () => ({
   productsApi: { list: vi.fn() },
 }));
+vi.mock("next-intl", () => ({ useLocale: () => "vi" }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -53,6 +54,7 @@ describe("RelatedProducts", () => {
     await waitFor(() => expect(productsApi.list).toHaveBeenCalled());
     expect(productsApi.list).toHaveBeenCalledWith(
       expect.objectContaining({ categoryId: "cat-1" }),
+      "vi",
       expect.anything(),
     );
   });

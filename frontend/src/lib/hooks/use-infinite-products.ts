@@ -2,6 +2,8 @@
 
 import { useInfiniteQuery, type InfiniteData } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
+import { useLocale } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
 import { productsApi } from "@/lib/api/products";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { CatalogFilters } from "@/lib/catalog/search-params";
@@ -26,13 +28,14 @@ export function useInfiniteProducts(
 ): ReturnType<typeof useInfiniteQuery<PaginatedProducts, unknown, InfiniteData<PaginatedProducts>, ReturnType<typeof queryKeys.products.list>, number>> {
   const { query, categoryPending } = catalogFiltersToApiQuery(filters, categorySlugToId);
   const apiQuery = { ...query, limit: PAGE_SIZE };
+  const locale = normalizeLocale(useLocale());
 
   return useInfiniteQuery({
     // The query key is the exact, whitelisted API query (not the raw URL
     // filters) — it changes precisely when the resulting request would
     // change, and is stable (same shape every render) for equal input.
-    queryKey: queryKeys.products.list(apiQuery),
-    queryFn: ({ pageParam, signal }) => productsApi.list({ ...apiQuery, page: pageParam }, signal),
+    queryKey: queryKeys.products.list(locale, apiQuery),
+    queryFn: ({ pageParam, signal }) => productsApi.list({ ...apiQuery, page: pageParam }, locale, signal),
     initialPageParam: INITIAL_PAGE_PARAM,
     getNextPageParam: (lastPage) =>
       lastPage.meta.page < lastPage.meta.totalPages ? lastPage.meta.page + 1 : undefined,

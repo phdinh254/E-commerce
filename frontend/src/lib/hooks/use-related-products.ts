@@ -2,6 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
+import { useLocale } from "next-intl";
+import { normalizeLocale } from "@/i18n/locale";
 import { productsApi } from "@/lib/api/products";
 import { queryKeys } from "@/lib/api/query-keys";
 
@@ -22,10 +24,11 @@ function isRetryableError(error: unknown): boolean {
  * the current product itself and caps the result to 4 cards.
  */
 export function useRelatedProducts(categoryId: string | undefined, excludeProductId: string | undefined) {
+  const locale = normalizeLocale(useLocale());
   const query = useQuery({
-    queryKey: queryKeys.products.related(categoryId ?? "none"),
+    queryKey: queryKeys.products.related(locale, categoryId ?? "none"),
     queryFn: ({ signal }) =>
-      productsApi.list({ categoryId, limit: RELATED_FETCH_LIMIT, sortBy: "createdAt", sortOrder: "DESC" }, signal),
+      productsApi.list({ categoryId, limit: RELATED_FETCH_LIMIT, sortBy: "createdAt", sortOrder: "DESC" }, locale, signal),
     enabled: Boolean(categoryId),
     staleTime: 30_000,
     retry: (failureCount, error) => isRetryableError(error) && failureCount < 2,

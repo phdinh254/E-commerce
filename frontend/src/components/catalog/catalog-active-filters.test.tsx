@@ -18,6 +18,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/api/categories", () => ({
   categoriesApi: { list: vi.fn() },
 }));
+vi.mock("next-intl", () => ({ useLocale: () => "vi" }));
 
 function renderWithClient(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

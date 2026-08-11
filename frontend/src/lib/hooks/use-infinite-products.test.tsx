@@ -7,12 +7,16 @@ import { useInfiniteProducts } from "./use-infinite-products";
 import { DEFAULT_CATALOG_FILTERS } from "@/lib/catalog/search-params";
 import type { PaginatedProducts } from "@/types/catalog";
 
+const { useLocaleMock } = vi.hoisted(() => ({ useLocaleMock: vi.fn(() => "vi") }));
+
 vi.mock("@/lib/api/products", () => ({
   productsApi: { list: vi.fn() },
 }));
+vi.mock("next-intl", () => ({ useLocale: useLocaleMock }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useLocaleMock.mockReturnValue("vi");
 });
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -54,6 +58,7 @@ describe("useInfiniteProducts", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(productsApi.list).toHaveBeenCalledWith(
       expect.objectContaining({ page: 1, limit: 20 }),
+      "vi",
       expect.anything(),
     );
   });
@@ -84,6 +89,7 @@ describe("useInfiniteProducts", () => {
     await waitFor(() => expect(result.current.data?.pages).toHaveLength(2));
     expect(productsApi.list).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 2 }),
+      "vi",
       expect.anything(),
     );
     expect(result.current.hasNextPage).toBe(false);
@@ -124,6 +130,7 @@ describe("useInfiniteProducts", () => {
     await waitFor(() => expect(productsApi.list).toHaveBeenCalled());
     expect(productsApi.list).toHaveBeenCalledWith(
       expect.objectContaining({ categoryId: "cat-uuid" }),
+      "vi",
       expect.anything(),
     );
     expect(result.current).toBeDefined();
@@ -147,5 +154,34 @@ describe("useInfiniteProducts", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.pages[0].items[0].id).toBe("b");
+  });
+
+  it("uses the provider locale in the key and refetches when that locale changes", async () => {
+    vi.mocked(productsApi.list).mockResolvedValue(page([{ id: "vi-product" }], 1, 1));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const localWrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+
+    const { rerender } = renderHook(() => useInfiniteProducts(DEFAULT_CATALOG_FILTERS, null), {
+      wrapper: localWrapper,
+    });
+    await waitFor(() => expect(productsApi.list).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1 }),
+      "vi",
+      expect.anything(),
+    ));
+
+    useLocaleMock.mockReturnValue("en");
+    vi.mocked(productsApi.list).mockResolvedValue(page([{ id: "en-product" }], 1, 1));
+    rerender();
+
+    await waitFor(() => expect(productsApi.list).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1 }),
+      "en",
+      expect.anything(),
+    ));
+    expect(client.getQueryCache().findAll({ queryKey: ["products", "list", "vi"] })).toHaveLength(1);
+    expect(client.getQueryCache().findAll({ queryKey: ["products", "list", "en"] })).toHaveLength(1);
   });
 });

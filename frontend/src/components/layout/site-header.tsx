@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth/auth-provider";
 import { useCart } from "@/lib/hooks/use-cart";
 import { cn } from "@/lib/utils";
 import { SenLogo } from "@/components/layout/sen-logo";
+import { LanguageSwitcher } from "@/components/layout/language-switcher";
 
 const navigation = [
   { href: "/products", label: "Sản phẩm" },
@@ -97,6 +98,7 @@ export function SiteHeader() {
           </nav>
           <SearchBox compact className="mx-auto hidden max-w-md xl:flex" />
           <div className="ml-auto flex items-center gap-1">
+            <LanguageSwitcher className="hidden lg:flex" />
             <ThemeToggle />
             <UserMenu />
             <CartLink />
@@ -108,6 +110,7 @@ export function SiteHeader() {
                   <SheetDescription>Tìm nhanh sản phẩm và khu vực tài khoản.</SheetDescription>
                 </SheetHeader>
                 <div className="px-4"><SearchBox /></div>
+                <div className="px-4 lg:hidden"><LanguageSwitcher /></div>
                 <nav className="grid gap-1 px-4" aria-label="Điều hướng di động">
                   {navigation.map((item) => <Link key={item.href} href={item.href} className="rounded-lg px-3 py-3 text-base font-medium hover:bg-muted">{item.label}</Link>)}
                   <MobileAccountLinks />

@@ -39,6 +39,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/api/products", () => ({ productsApi: { list: vi.fn() } }));
 vi.mock("@/lib/api/categories", () => ({ categoriesApi: { list: vi.fn() } }));
+vi.mock("next-intl", () => ({ useLocale: () => "vi" }));
 
 function buildProducts(names: string[], page: number, totalPages: number): PaginatedProducts {
   return {
@@ -103,6 +104,7 @@ describe("CatalogPage integration", () => {
     await waitFor(() =>
       expect(productsApi.list).toHaveBeenCalledWith(
         expect.objectContaining({ search: "áo" }),
+        "vi",
         expect.anything(),
       ),
     );
@@ -127,6 +129,7 @@ describe("CatalogPage integration", () => {
       () =>
         expect(productsApi.list).toHaveBeenLastCalledWith(
           expect.objectContaining({ search: "ao" }),
+          "vi",
           expect.anything(),
         ),
       { timeout: 2000 },
@@ -149,6 +152,7 @@ describe("CatalogPage integration", () => {
     await waitFor(() =>
       expect(productsApi.list).toHaveBeenLastCalledWith(
         expect.objectContaining({ categoryId: "cat-1" }),
+        "vi",
         expect.anything(),
       ),
     );
@@ -166,6 +170,7 @@ describe("CatalogPage integration", () => {
     await waitFor(() =>
       expect(productsApi.list).toHaveBeenLastCalledWith(
         expect.objectContaining({ sortBy: "price", sortOrder: "ASC", page: 1 }),
+        "vi",
         expect.anything(),
       ),
     );
@@ -226,6 +231,7 @@ describe("CatalogPage integration", () => {
     expect(await screen.findByText("Recovered")).toBeInTheDocument();
     expect(productsApi.list).toHaveBeenLastCalledWith(
       expect.objectContaining({ categoryId: "cat-1" }),
+      "vi",
       expect.anything(),
     );
   });

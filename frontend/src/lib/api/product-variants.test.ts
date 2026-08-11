@@ -11,9 +11,12 @@ describe("productVariantsApi.list", () => {
     const variants = [{ id: "v1" }];
     const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: variants });
 
-    const result = await productVariantsApi.list("prod-1");
+    const result = await productVariantsApi.list("prod-1", "en");
 
-    expect(get).toHaveBeenCalledWith("/products/prod-1/variants", { signal: undefined });
+    expect(get).toHaveBeenCalledWith("/products/prod-1/variants", {
+      signal: undefined,
+      headers: { "Accept-Language": "en" },
+    });
     expect(result).toBe(variants);
   });
 
@@ -21,13 +24,16 @@ describe("productVariantsApi.list", () => {
     const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: [] });
     const controller = new AbortController();
 
-    await productVariantsApi.list("prod-1", controller.signal);
+    await productVariantsApi.list("prod-1", "vi", controller.signal);
 
-    expect(get).toHaveBeenCalledWith("/products/prod-1/variants", { signal: controller.signal });
+    expect(get).toHaveBeenCalledWith(
+      "/products/prod-1/variants",
+      expect.objectContaining({ signal: controller.signal }),
+    );
   });
 
   it("does not swallow errors", async () => {
     vi.spyOn(apiClient, "get").mockRejectedValue(new Error("boom"));
-    await expect(productVariantsApi.list("prod-1")).rejects.toThrow("boom");
+    await expect(productVariantsApi.list("prod-1", "vi")).rejects.toThrow("boom");
   });
 });

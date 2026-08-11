@@ -11,14 +11,29 @@ describe("productOptionsApi.list", () => {
     const options = [{ id: "opt1" }];
     const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: options });
 
-    const result = await productOptionsApi.list("prod-1");
+    const result = await productOptionsApi.list("prod-1", "en");
 
-    expect(get).toHaveBeenCalledWith("/products/prod-1/options", { signal: undefined });
+    expect(get).toHaveBeenCalledWith("/products/prod-1/options", {
+      signal: undefined,
+      headers: { "Accept-Language": "en" },
+    });
     expect(result).toBe(options);
   });
 
   it("does not swallow errors", async () => {
     vi.spyOn(apiClient, "get").mockRejectedValue(new Error("boom"));
-    await expect(productOptionsApi.list("prod-1")).rejects.toThrow("boom");
+    await expect(productOptionsApi.list("prod-1", "vi")).rejects.toThrow("boom");
+  });
+
+  it("forwards the AbortSignal", async () => {
+    const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: [] });
+    const controller = new AbortController();
+
+    await productOptionsApi.list("prod-1", "vi", controller.signal);
+
+    expect(get).toHaveBeenCalledWith(
+      "/products/prod-1/options",
+      expect.objectContaining({ signal: controller.signal }),
+    );
   });
 });
