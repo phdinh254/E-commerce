@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCategories } from "@/lib/hooks/use-categories";
 import { useCatalogFilters } from "@/lib/catalog/use-catalog-filters";
 import { CategoryFilterList } from "@/components/catalog/category-filter-list";
@@ -15,14 +16,16 @@ import { Skeleton } from "@/components/ui/skeleton";
  * mobile drawer (CatalogFilterDrawer) rather than reimplementing them.
  */
 export function CatalogFilterSidebar() {
+  const t = useTranslations("Catalog");
+  const accessibility = useTranslations("Accessibility");
   const { filters, setCategory, setPriceRange } = useCatalogFilters();
   const categoriesQuery = useCategories();
 
   return (
-    <aside className="hidden w-64 shrink-0 lg:block" aria-label="Bộ lọc sản phẩm">
+    <aside className="hidden w-64 shrink-0 lg:block" aria-label={accessibility("productFilters")}>
       <div className="space-y-7">
         <div>
-          <h2 className="text-sm font-semibold">Danh mục</h2>
+          <h2 className="text-sm font-semibold">{t("category")}</h2>
           <div className="mt-3">
             {categoriesQuery.isPending ? (
               <div className="grid gap-2">
@@ -31,7 +34,7 @@ export function CatalogFilterSidebar() {
                 ))}
               </div>
             ) : categoriesQuery.isError ? (
-              <p className="text-sm text-muted-foreground">Không thể tải danh mục.</p>
+              <p className="text-sm text-muted-foreground">{t("categoryLoadError")}</p>
             ) : (
               <CategoryFilterList
                 categories={categoriesQuery.data ?? []}
@@ -42,7 +45,7 @@ export function CatalogFilterSidebar() {
           </div>
         </div>
         <div>
-          <h2 className="text-sm font-semibold">Khoảng giá</h2>
+          <h2 className="text-sm font-semibold">{t("priceRange")}</h2>
           <div className="mt-3">
             <PriceRangeFilter
               idPrefix="sidebar"

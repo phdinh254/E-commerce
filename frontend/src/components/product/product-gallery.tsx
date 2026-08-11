@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ImageOff } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { ProductImage } from "@/types/product-detail";
 
@@ -12,6 +13,8 @@ import type { ProductImage } from "@/types/product-detail";
  * CatalogProductCard (Ch13).
  */
 export function ProductGallery({ images, productName }: { images: ProductImage[]; productName: string }) {
+  const t = useTranslations("Product");
+  const accessibility = useTranslations("Accessibility");
   const [activeId, setActiveId] = useState<string | undefined>(images[0]?.id);
 
   // Derived, not effect-driven: when the image set changes (variant swap)
@@ -23,7 +26,7 @@ export function ProductGallery({ images, productName }: { images: ProductImage[]
 
   if (images.length === 0) {
     return (
-      <div className="grid aspect-square place-items-center rounded-2xl border bg-muted text-muted-foreground" aria-label={`${productName}, chưa có ảnh`}>
+      <div className="grid aspect-square place-items-center rounded-2xl border bg-muted text-muted-foreground" aria-label={t("noImage", { productName })}>
         <ImageOff className="size-10" aria-hidden="true" />
       </div>
     );
@@ -31,14 +34,16 @@ export function ProductGallery({ images, productName }: { images: ProductImage[]
 
   return (
     <div className="grid gap-3 sm:grid-cols-[92px_1fr]">
-      <div className="order-2 flex gap-2 overflow-x-auto sm:order-1 sm:flex-col" role="tablist" aria-label="Ảnh sản phẩm">
+      <div className="order-2 flex gap-2 overflow-x-auto sm:order-1 sm:flex-col" role="tablist" aria-label={accessibility("productImages")}>
         {images.map((image, index) => (
           <button
             key={image.id}
             type="button"
             role="tab"
             aria-selected={image.id === active?.id}
-            aria-label={`Xem ảnh ${index + 1}${image.altText ? `: ${image.altText}` : ""}`}
+            aria-label={image.altText
+              ? t("viewImageWithAlt", { index: index + 1, alt: image.altText })
+              : t("viewImage", { index: index + 1 })}
             onClick={() => setActiveId(image.id)}
             className={cn(
               "relative aspect-square w-20 shrink-0 overflow-hidden rounded-xl border bg-muted transition-colors sm:w-full",
@@ -49,7 +54,7 @@ export function ProductGallery({ images, productName }: { images: ProductImage[]
             {/* eslint-disable-next-line @next/next/no-img-element -- signed URL, unknown host; see file doc comment */}
             <img
               src={image.url}
-              alt={image.altText ?? `${productName}, ảnh ${index + 1}`}
+              alt={image.altText ?? t("imageAlt", { productName, index: index + 1 })}
               loading="lazy"
               decoding="async"
               className="size-full object-cover"

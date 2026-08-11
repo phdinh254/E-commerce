@@ -1,14 +1,15 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { isCatalogSortOption, type CatalogSortOption } from "@/lib/catalog/search-params";
 import { useCatalogFilters } from "@/lib/catalog/use-catalog-filters";
 
-const SORT_LABELS: Record<"" | CatalogSortOption, string> = {
-  "": "Mặc định",
-  "price-asc": "Giá tăng dần",
-  "price-desc": "Giá giảm dần",
-  "name-asc": "Tên A đến Z",
-  "name-desc": "Tên Z đến A",
+const SORT_KEYS: Record<"" | CatalogSortOption, "sortDefault" | "sortPriceAscending" | "sortPriceDescending" | "sortNameAscending" | "sortNameDescending"> = {
+  "": "sortDefault",
+  "price-asc": "sortPriceAscending",
+  "price-desc": "sortPriceDescending",
+  "name-asc": "sortNameAscending",
+  "name-desc": "sortNameDescending",
 };
 
 /**
@@ -20,14 +21,15 @@ const SORT_LABELS: Record<"" | CatalogSortOption, string> = {
  * search-params.ts.
  */
 export function CatalogSortSelect() {
+  const t = useTranslations("Catalog");
   const { filters, setSort } = useCatalogFilters();
   const value = filters.sort ?? "";
 
   return (
     <label className="flex items-center gap-2 text-sm">
-      <span className="text-muted-foreground">Sắp xếp</span>
+      <span className="text-muted-foreground">{t("sortLabel")}</span>
       <select
-        aria-label="Sắp xếp sản phẩm"
+        aria-label={t("sortAriaLabel")}
         value={value}
         onChange={(event) => {
           const next = event.target.value;
@@ -35,9 +37,9 @@ export function CatalogSortSelect() {
         }}
         className="h-11 rounded-xl border bg-card px-3 text-sm font-medium"
       >
-        {(Object.keys(SORT_LABELS) as Array<"" | CatalogSortOption>).map((key) => (
+        {(Object.keys(SORT_KEYS) as Array<"" | CatalogSortOption>).map((key) => (
           <option key={key || "default"} value={key}>
-            {SORT_LABELS[key]}
+            {t(SORT_KEYS[key])}
           </option>
         ))}
       </select>

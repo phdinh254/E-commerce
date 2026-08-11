@@ -7,6 +7,7 @@ import { CatalogPage } from "./catalog-page";
 import { productsApi } from "@/lib/api/products";
 import { categoriesApi } from "@/lib/api/categories";
 import type { PaginatedProducts } from "@/types/catalog";
+import { IntlTestProvider, type TestLocale } from "@/test/intl-test-provider";
 
 // A minimal fake router: push/replace mutate a shared "current URL" and
 // notify subscribers, so CatalogPage's real useSearchParams()-derived
@@ -39,7 +40,6 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/api/products", () => ({ productsApi: { list: vi.fn() } }));
 vi.mock("@/lib/api/categories", () => ({ categoriesApi: { list: vi.fn() } }));
-vi.mock("next-intl", () => ({ useLocale: () => "vi" }));
 
 function buildProducts(names: string[], page: number, totalPages: number): PaginatedProducts {
   return {
@@ -62,12 +62,14 @@ function buildProducts(names: string[], page: number, totalPages: number): Pagin
   };
 }
 
-function renderPage() {
+function renderPage(locale: TestLocale = "vi") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={client}>
-      <CatalogPage />
-    </QueryClientProvider>,
+    <IntlTestProvider locale={locale}>
+      <QueryClientProvider client={client}>
+        <CatalogPage />
+      </QueryClientProvider>
+    </IntlTestProvider>,
   );
 }
 
@@ -234,5 +236,17 @@ describe("CatalogPage integration", () => {
       "vi",
       expect.anything(),
     );
+  });
+
+  it("renders English UI while keeping backend business content verbatim", async () => {
+    vi.mocked(productsApi.list).mockResolvedValue(buildProducts(["Tên sản phẩm từ API"], 1, 1));
+
+    renderPage("en");
+
+    expect(await screen.findByText("Tên sản phẩm từ API")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "All products" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Search products")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Áo thun" })).toBeInTheDocument();
+    expect(productsApi.list).toHaveBeenCalledWith(expect.anything(), "en", expect.anything());
   });
 });

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, UserRound } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
@@ -25,6 +26,7 @@ function initialsOf(fullName: string): string {
 }
 
 export function UserMenu() {
+  const t = useTranslations("Navigation");
   const { user, status, logout } = useAuth();
   const router = useRouter();
 
@@ -35,8 +37,8 @@ export function UserMenu() {
   if (status === "unauthenticated" || !user) {
     return (
       <div className="hidden items-center gap-1 sm:flex">
-        <Link href="/login" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>Đăng nhập</Link>
-        <Link href="/register" className={cn(buttonVariants({ variant: "default", size: "sm" }))}>Đăng ký</Link>
+        <Link href="/login" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>{t("signIn")}</Link>
+        <Link href="/register" className={cn(buttonVariants({ variant: "default", size: "sm" }))}>{t("signUp")}</Link>
       </div>
     );
   }
@@ -44,9 +46,9 @@ export function UserMenu() {
   async function handleLogout() {
     const { serverRevoked } = await logout();
     if (!serverRevoked) {
-      toast.error("Đã đăng xuất trên trình duyệt này, nhưng không thể xác nhận với máy chủ. Vui lòng kiểm tra kết nối.");
+      toast.error(t("signOutConnectionError"));
     } else {
-      toast.success("Đã đăng xuất.");
+      toast.success(t("signedOut"));
     }
     router.push("/");
   }
@@ -54,7 +56,7 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Tài khoản của ${user.fullName}`}
+        aria-label={t("accountOf", { name: user.fullName })}
         className={cn(buttonVariants({ variant: "ghost", size: "icon-lg" }), "hidden rounded-full sm:inline-flex")}
       >
         <Avatar size="sm">
@@ -69,15 +71,15 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link href="/account" />}>
           <UserRound aria-hidden="true" />
-          Tài khoản của tôi
+          {t("myAccount")}
         </DropdownMenuItem>
         {user.role === "ADMIN" ? (
-          <DropdownMenuItem render={<Link href="/admin" />}>Khu vực quản trị</DropdownMenuItem>
+          <DropdownMenuItem render={<Link href="/admin" />}>{t("admin")}</DropdownMenuItem>
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={handleLogout}>
           <LogOut aria-hidden="true" />
-          Đăng xuất
+          {t("signOut")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

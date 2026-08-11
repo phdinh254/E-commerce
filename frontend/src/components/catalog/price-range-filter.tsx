@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -31,6 +32,7 @@ export function PriceRangeFilter({
   onApply: (min: number | null, max: number | null) => void;
   idPrefix: string;
 }) {
+  const t = useTranslations("Catalog");
   const [minText, setMinText] = useState(value.min === null ? "" : String(value.min));
   const [maxText, setMaxText] = useState(value.max === null ? "" : String(value.max));
   // Derived-during-render resync (React's documented alternative to an
@@ -57,7 +59,7 @@ export function PriceRangeFilter({
       <div className="grid grid-cols-2 gap-2">
         <div>
           <Label htmlFor={`${idPrefix}-min-price`} className="text-xs text-muted-foreground">
-            Từ (₫)
+            {t("priceFromLabel")}
           </Label>
           <Input
             id={`${idPrefix}-min-price`}
@@ -71,7 +73,7 @@ export function PriceRangeFilter({
         </div>
         <div>
           <Label htmlFor={`${idPrefix}-max-price`} className="text-xs text-muted-foreground">
-            Đến (₫)
+            {t("priceToLabel")}
           </Label>
           <Input
             id={`${idPrefix}-max-price`}
@@ -86,11 +88,11 @@ export function PriceRangeFilter({
       </div>
       {hasRangeError ? (
         <p id={errorId} className="mt-2 text-xs text-destructive">
-          Giá thấp nhất không được lớn hơn giá cao nhất.
+          {t("invalidPriceRange")}
         </p>
       ) : hasParseError ? (
         <p id={errorId} className="mt-2 text-xs text-destructive">
-          Vui lòng nhập số hợp lệ, không âm.
+          {t("invalidPrice")}
         </p>
       ) : null}
       <Button
@@ -101,7 +103,7 @@ export function PriceRangeFilter({
         disabled={hasRangeError || hasParseError}
         onClick={() => onApply(min, max)}
       >
-        Áp dụng khoảng giá
+        {t("applyPriceRange")}
       </Button>
     </div>
   );

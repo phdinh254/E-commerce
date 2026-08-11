@@ -1,8 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render as testingRender, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProductGallery } from "./product-gallery";
 import type { ProductImage } from "@/types/product-detail";
+import { IntlTestProvider, type TestLocale } from "@/test/intl-test-provider";
+
+function render(ui: React.ReactElement, locale: TestLocale = "vi") {
+  return testingRender(<IntlTestProvider locale={locale}>{ui}</IntlTestProvider>);
+}
 
 function image(id: string, overrides: Partial<ProductImage> = {}): ProductImage {
   return {
@@ -61,5 +66,19 @@ describe("ProductGallery", () => {
     const tabs = screen.getAllByRole("tab");
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     expect(tabs[1]).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("translates fallback image labels to English without replacing API alt text", () => {
+    render(
+      <ProductGallery
+        images={[image("a", { altText: "Mặt trước do API cung cấp" }), image("b")]}
+        productName="Tên sản phẩm từ API"
+      />,
+      "en",
+    );
+
+    expect(screen.getAllByAltText("Mặt trước do API cung cấp").length).toBeGreaterThan(0);
+    expect(screen.getByRole("tab", { name: "View image 1: Mặt trước do API cung cấp" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "View image 2" })).toBeInTheDocument();
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ProductAttribute } from "@/types/product-detail";
 
@@ -19,19 +20,20 @@ export function ProductInfoTabs({
   description: string | null;
   attributes: ProductAttribute[];
 }) {
+  const t = useTranslations("Product");
   const sortedAttributes = [...attributes].sort((a, b) => a.displayOrder - b.displayOrder);
 
   return (
     <Tabs defaultValue="description">
       <TabsList>
-        <TabsTrigger value="description">Mô tả</TabsTrigger>
-        <TabsTrigger value="specs">Thông số kỹ thuật</TabsTrigger>
+        <TabsTrigger value="description">{t("descriptionTab")}</TabsTrigger>
+        <TabsTrigger value="specs">{t("specificationsTab")}</TabsTrigger>
       </TabsList>
       <TabsContent value="description" className="pt-6">
         {description ? (
           <p className="whitespace-pre-line leading-7 text-muted-foreground">{description}</p>
         ) : (
-          <p className="text-sm text-muted-foreground">Sản phẩm này chưa có mô tả chi tiết.</p>
+          <p className="text-sm text-muted-foreground">{t("noDescription")}</p>
         )}
       </TabsContent>
       <TabsContent value="specs" className="pt-6">
@@ -48,7 +50,7 @@ export function ProductInfoTabs({
             ))}
           </dl>
         ) : (
-          <p className="text-sm text-muted-foreground">Sản phẩm này chưa có thông số kỹ thuật.</p>
+          <p className="text-sm text-muted-foreground">{t("noSpecifications")}</p>
         )}
       </TabsContent>
     </Tabs>

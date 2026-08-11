@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRelatedProducts } from "@/lib/hooks/use-related-products";
 import { CatalogProductCard } from "@/components/catalog/catalog-product-card";
 import { CatalogProductGridSkeleton } from "@/components/catalog/catalog-states";
@@ -11,6 +12,9 @@ import { StatePanel } from "@/components/feedback/state-panel";
  * sampling. Reuses CatalogProductCard (Ch13) rather than a new card.
  */
 export function RelatedProducts({ categoryId, excludeProductId }: { categoryId: string | undefined; excludeProductId: string | undefined }) {
+  const t = useTranslations("Product");
+  const common = useTranslations("Common");
+  const errors = useTranslations("Errors");
   const { items, isLoading, isError, refetch } = useRelatedProducts(categoryId, excludeProductId);
 
   if (!categoryId) return null;
@@ -19,9 +23,9 @@ export function RelatedProducts({ categoryId, excludeProductId }: { categoryId: 
     return (
       <StatePanel
         kind="error"
-        title="Không thể tải sản phẩm liên quan"
-        description="Đã có lỗi xảy ra khi tải danh sách. Vui lòng thử lại."
-        actionLabel="Thử lại"
+        title={t("relatedLoadErrorTitle")}
+        description={errors("loadRelatedProducts")}
+        actionLabel={common("retry")}
         onRetry={() => void refetch()}
       />
     );

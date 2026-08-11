@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { buttonVariants, Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -39,6 +40,8 @@ interface Draft {
  * apply strategy differs (immediate there, batched here).
  */
 export function CatalogFilterDrawer() {
+  const t = useTranslations("Catalog");
+  const common = useTranslations("Common");
   const { filters, setFilters } = useCatalogFilters();
   const categoriesQuery = useCategories();
   const [open, setOpen] = useState(false);
@@ -72,16 +75,16 @@ export function CatalogFilterDrawer() {
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetTrigger className={cn(buttonVariants({ variant: "outline", size: "lg" }), "lg:hidden")}>
         <SlidersHorizontal aria-hidden="true" />
-        Bộ lọc
+        {t("filters")}
       </SheetTrigger>
       <SheetContent side="left" className="flex w-[min(88vw,380px)] flex-col">
         <SheetHeader>
-          <SheetTitle>Bộ lọc sản phẩm</SheetTitle>
-          <SheetDescription>Thu hẹp kết quả theo nhu cầu của bạn.</SheetDescription>
+          <SheetTitle>{t("filterTitle")}</SheetTitle>
+          <SheetDescription>{t("filterDescription")}</SheetDescription>
         </SheetHeader>
         <div className="flex-1 space-y-7 overflow-y-auto px-4 pb-4">
           <div>
-            <h2 className="text-sm font-semibold">Danh mục</h2>
+            <h2 className="text-sm font-semibold">{t("category")}</h2>
             <div className="mt-3">
               {categoriesQuery.isPending ? (
                 <div className="grid gap-2">
@@ -90,7 +93,7 @@ export function CatalogFilterDrawer() {
                   ))}
                 </div>
               ) : categoriesQuery.isError ? (
-                <p className="text-sm text-muted-foreground">Không thể tải danh mục.</p>
+                <p className="text-sm text-muted-foreground">{t("categoryLoadError")}</p>
               ) : (
                 <CategoryFilterList
                   categories={categoriesQuery.data ?? []}
@@ -101,7 +104,7 @@ export function CatalogFilterDrawer() {
             </div>
           </div>
           <div>
-            <h2 className="text-sm font-semibold">Khoảng giá</h2>
+            <h2 className="text-sm font-semibold">{t("priceRange")}</h2>
             <div className="mt-3">
               <PriceRangeFilter
                 idPrefix="drawer"
@@ -112,9 +115,9 @@ export function CatalogFilterDrawer() {
           </div>
         </div>
         <SheetFooter className="flex-row gap-2 border-t pt-4">
-          <SheetClose className={cn(buttonVariants({ variant: "outline" }), "flex-1")}>Hủy</SheetClose>
+          <SheetClose className={cn(buttonVariants({ variant: "outline" }), "flex-1")}>{common("cancel")}</SheetClose>
           <Button type="button" className="flex-1" onClick={apply}>
-            Áp dụng bộ lọc
+            {t("applyFilters")}
           </Button>
         </SheetFooter>
       </SheetContent>

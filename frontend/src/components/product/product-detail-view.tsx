@@ -2,6 +2,7 @@
 
 import { notFound } from "next/navigation";
 import { RotateCcw, ShieldCheck } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Container } from "@/components/layout/container";
 import { Breadcrumbs } from "@/components/commerce/breadcrumbs";
 import { Separator } from "@/components/ui/separator";
@@ -17,6 +18,7 @@ import { resolveVariant, buildInitialSelection } from "@/lib/product/variant-res
 
 /** Ch14-B127: composes the whole detail page from the real, per-resource API responses. */
 export function ProductDetailView({ slug }: { slug: string }) {
+  const t = useTranslations("Product");
   const {
     product,
     variants,
@@ -85,15 +87,15 @@ export function ProductDetailView({ slug }: { slug: string }) {
             <div className="flex gap-3 rounded-xl border p-4 text-sm">
               <RotateCcw className="size-5 text-primary" aria-hidden="true" />
               <div>
-                <p className="font-semibold">Đổi trả trong 30 ngày</p>
-                <p className="mt-1 text-muted-foreground">Áp dụng theo điều kiện sản phẩm</p>
+                <p className="font-semibold">{t("returnsTitle")}</p>
+                <p className="mt-1 text-muted-foreground">{t("returnsDescription")}</p>
               </div>
             </div>
             <div className="flex gap-3 rounded-xl border p-4 text-sm">
               <ShieldCheck className="size-5 text-primary" aria-hidden="true" />
               <div>
-                <p className="font-semibold">Bảo hành chính hãng</p>
-                <p className="mt-1 text-muted-foreground">Tiếp nhận và theo dõi minh bạch</p>
+                <p className="font-semibold">{t("warrantyTitle")}</p>
+                <p className="mt-1 text-muted-foreground">{t("warrantyDescription")}</p>
               </div>
             </div>
           </div>
@@ -101,7 +103,7 @@ export function ProductDetailView({ slug }: { slug: string }) {
       </div>
 
       <div className="mt-16 border-t pt-12">
-        <h2 className="text-2xl font-semibold tracking-[-0.035em]">Thông tin sản phẩm</h2>
+        <h2 className="text-2xl font-semibold tracking-[-0.035em]">{t("informationTitle")}</h2>
         <div className="mt-6">
           <ProductInfoTabs description={product.description} attributes={attributes} />
         </div>
@@ -109,7 +111,7 @@ export function ProductDetailView({ slug }: { slug: string }) {
 
       {product.category ? (
         <section className="mt-16">
-          <h2 className="mb-8 text-2xl font-semibold tracking-[-0.035em]">Có thể bạn cũng thích</h2>
+          <h2 className="mb-8 text-2xl font-semibold tracking-[-0.035em]">{t("relatedTitle")}</h2>
           <RelatedProducts categoryId={product.category.id} excludeProductId={product.id} />
         </section>
       ) : null}

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { UserMenu } from "./user-menu";
 import { useAuth } from "@/lib/auth/auth-provider";
+import { IntlTestProvider } from "@/test/intl-test-provider";
 
 vi.mock("@/lib/auth/auth-provider", () => ({
   useAuth: vi.fn(),
@@ -24,6 +25,14 @@ const mockUser = {
   status: "ACTIVE" as const,
 };
 
+function renderUserMenu() {
+  return render(
+    <IntlTestProvider>
+      <UserMenu />
+    </IntlTestProvider>,
+  );
+}
+
 describe("UserMenu", () => {
   it("shows a loading skeleton while the session is being restored", () => {
     vi.mocked(useAuth).mockReturnValue({
@@ -32,7 +41,7 @@ describe("UserMenu", () => {
       setUser: vi.fn(),
       logout: vi.fn(),
     });
-    const { container } = render(<UserMenu />);
+    const { container } = renderUserMenu();
     expect(container.querySelector("[aria-hidden='true']")).toBeTruthy();
     expect(screen.queryByText("Đăng nhập")).not.toBeInTheDocument();
   });
@@ -44,7 +53,7 @@ describe("UserMenu", () => {
       setUser: vi.fn(),
       logout: vi.fn(),
     });
-    render(<UserMenu />);
+    renderUserMenu();
     expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: "Đăng ký" })).toHaveAttribute("href", "/register");
   });
@@ -56,7 +65,7 @@ describe("UserMenu", () => {
       setUser: vi.fn(),
       logout: vi.fn(),
     });
-    render(<UserMenu />);
+    renderUserMenu();
     expect(screen.getByRole("button", { name: `Tài khoản của ${mockUser.fullName}` })).toBeInTheDocument();
     expect(screen.queryByText("Đăng nhập")).not.toBeInTheDocument();
   });

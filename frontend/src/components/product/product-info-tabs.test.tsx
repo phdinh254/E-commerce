@@ -1,8 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render as testingRender, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProductInfoTabs } from "./product-info-tabs";
 import type { ProductAttribute } from "@/types/product-detail";
+import { IntlTestProvider, type TestLocale } from "@/test/intl-test-provider";
+
+function render(ui: React.ReactElement, locale: TestLocale = "vi") {
+  return testingRender(<IntlTestProvider locale={locale}>{ui}</IntlTestProvider>);
+}
 
 function attribute(id: string, overrides: Partial<ProductAttribute> = {}): ProductAttribute {
   return {
@@ -59,5 +64,21 @@ describe("ProductInfoTabs", () => {
     render(<ProductInfoTabs description="mô tả" attributes={[]} />);
     await user.click(screen.getByRole("tab", { name: "Thông số kỹ thuật" }));
     expect(screen.getByText("Sản phẩm này chưa có thông số kỹ thuật.")).toBeInTheDocument();
+  });
+
+  it("renders English tabs while keeping backend description and attributes verbatim", async () => {
+    const user = userEvent.setup();
+    render(
+      <ProductInfoTabs
+        description="Mô tả nguyên văn từ API"
+        attributes={[attribute("a1", { name: "Kết nối API", value: "Bluetooth API" })]}
+      />,
+      "en",
+    );
+
+    expect(screen.getByText("Mô tả nguyên văn từ API")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Specifications" }));
+    expect(screen.getByText("Kết nối API")).toBeInTheDocument();
+    expect(screen.getByText("Bluetooth API")).toBeInTheDocument();
   });
 });

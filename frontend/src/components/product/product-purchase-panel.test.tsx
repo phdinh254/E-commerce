@@ -7,6 +7,7 @@ import { ProductPurchasePanel } from "./product-purchase-panel";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { cartApi } from "@/lib/api/cart";
 import type { ProductDetail, ProductOption, ProductVariant } from "@/types/product-detail";
+import { IntlTestProvider, type TestLocale } from "@/test/intl-test-provider";
 
 const push = vi.fn();
 
@@ -18,10 +19,14 @@ vi.mock("@/lib/auth/auth-provider", () => ({ useAuth: vi.fn() }));
 vi.mock("@/lib/api/cart", () => ({ cartApi: { addItem: vi.fn() } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-function renderWithProviders(ui: React.ReactElement) {
+function renderWithProviders(ui: React.ReactElement, locale: TestLocale = "vi") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    return (
+      <IntlTestProvider locale={locale}>
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      </IntlTestProvider>
+    );
   }
   return render(ui, { wrapper: Wrapper });
 }
@@ -188,5 +193,36 @@ describe("ProductPurchasePanel", () => {
 
     await waitFor(() => expect(cartApi.addItem).toHaveBeenCalled());
     expect(screen.getByText("2")).toBeInTheDocument(); // quantity output unchanged
+  });
+
+  it("renders English controls while preserving option values and the cart payload IDs", async () => {
+    const user = userEvent.setup();
+    const cobalt = variant("variant-api-id", {
+      optionValues: [{ optionId: "opt-color", optionName: "Màu sắc", valueId: "val-cobalt", value: "Xanh cobalt" }],
+    });
+    vi.mocked(cartApi.addItem).mockResolvedValue({
+      cartId: "c1",
+      items: [],
+      totalQuantity: 1,
+      subtotal: 100000,
+      discountAmount: 0,
+      total: 100000,
+      appliedCoupon: null,
+      couponRemovedReason: null,
+      currency: "VND",
+      updatedAt: null,
+    });
+
+    renderWithProviders(<ProductPurchasePanel product={baseProduct} options={[colorOption]} variants={[cobalt]} />, "en");
+
+    expect(screen.getByRole("group", { name: "Màu sắc" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Xanh cobalt/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add to cart" }));
+    await waitFor(() => expect(cartApi.addItem).toHaveBeenCalled());
+    expect(vi.mocked(cartApi.addItem).mock.calls[0][0]).toEqual({
+      productId: "p1",
+      variantId: "variant-api-id",
+      quantity: 1,
+    });
   });
 });

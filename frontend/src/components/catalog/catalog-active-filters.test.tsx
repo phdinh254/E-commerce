@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CatalogActiveFilters } from "./catalog-active-filters";
 import { categoriesApi } from "@/lib/api/categories";
+import { IntlTestProvider } from "@/test/intl-test-provider";
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -18,11 +19,14 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/api/categories", () => ({
   categoriesApi: { list: vi.fn() },
 }));
-vi.mock("next-intl", () => ({ useLocale: () => "vi" }));
 
 function renderWithClient(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(
+    <IntlTestProvider>
+      <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+    </IntlTestProvider>,
+  );
 }
 
 beforeEach(() => {
@@ -64,6 +68,17 @@ describe("CatalogActiveFilters", () => {
     searchParams = new URLSearchParams("minPrice=100000&maxPrice=500000");
     renderWithClient(<CatalogActiveFilters />);
     expect(screen.getByText(/100\.000.*500\.000/)).toBeInTheDocument();
+  });
+
+  it("removes both price bounds when dismissing the price chip", async () => {
+    searchParams = new URLSearchParams("minPrice=100000&maxPrice=500000");
+    renderWithClient(<CatalogActiveFilters />);
+
+    await userEvent.click(screen.getByRole("button", { name: /Xóa bộ lọc: Giá từ/ }));
+
+    const url = push.mock.calls[0][0] as string;
+    expect(url).not.toContain("minPrice=");
+    expect(url).not.toContain("maxPrice=");
   });
 
   it("resolves the category chip label from real category data, not the raw slug", async () => {

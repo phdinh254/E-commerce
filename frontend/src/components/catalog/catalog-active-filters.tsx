@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { formatVnd } from "@/components/commerce/price-display";
 import { useCategories } from "@/lib/hooks/use-categories";
@@ -22,13 +23,16 @@ interface Chip {
  * catalog-sort-select.tsx and use-catalog-filters.ts's clearAllFilters).
  */
 export function CatalogActiveFilters() {
-  const { filters, clearFilter, clearAllFilters } = useCatalogFilters();
+  const t = useTranslations("Catalog");
+  const common = useTranslations("Common");
+  const accessibility = useTranslations("Accessibility");
+  const { filters, clearFilter, clearAllFilters, setPriceRange } = useCatalogFilters();
   const categoriesQuery = useCategories();
 
   const chips: Chip[] = [];
 
   if (filters.q) {
-    chips.push({ key: "q", label: `Từ khóa: ${filters.q}`, onRemove: () => clearFilter("q") });
+    chips.push({ key: "q", label: t("keywordFilter", { query: filters.q }), onRemove: () => clearFilter("q") });
   }
 
   if (filters.categorySlug) {
@@ -36,7 +40,7 @@ export function CatalogActiveFilters() {
     if (category) {
       chips.push({
         key: "category",
-        label: `Danh mục: ${category.name}`,
+        label: t("categoryFilter", { category: category.name }),
         onRemove: () => clearFilter("categorySlug"),
       });
     }
@@ -45,11 +49,11 @@ export function CatalogActiveFilters() {
   if (filters.minPrice !== null || filters.maxPrice !== null) {
     const label =
       filters.minPrice !== null && filters.maxPrice !== null
-        ? `Giá từ ${formatVnd(filters.minPrice)} đến ${formatVnd(filters.maxPrice)}`
+        ? t("priceFromTo", { min: formatVnd(filters.minPrice), max: formatVnd(filters.maxPrice) })
         : filters.minPrice !== null
-          ? `Giá từ ${formatVnd(filters.minPrice)}`
-          : `Giá đến ${formatVnd(filters.maxPrice as number)}`;
-    chips.push({ key: "price", label, onRemove: () => clearFilter("minPrice") });
+          ? t("priceFrom", { min: formatVnd(filters.minPrice) })
+          : t("priceTo", { max: formatVnd(filters.maxPrice as number) });
+    chips.push({ key: "price", label, onRemove: () => setPriceRange(null, null) });
   }
 
   if (chips.length === 0) return null;
@@ -58,7 +62,7 @@ export function CatalogActiveFilters() {
     <div
       className="flex flex-wrap items-center gap-2"
       role="region"
-      aria-label="Bộ lọc đang áp dụng"
+      aria-label={accessibility("appliedFilters")}
     >
       {chips.map((chip) => (
         <span
@@ -71,7 +75,7 @@ export function CatalogActiveFilters() {
             variant="ghost"
             size="icon"
             className="size-6"
-            aria-label={`Xóa bộ lọc: ${chip.label}`}
+            aria-label={t("removeFilter", { filter: chip.label })}
             onClick={chip.onRemove}
           >
             <X className="size-3.5" aria-hidden="true" />
@@ -80,7 +84,7 @@ export function CatalogActiveFilters() {
       ))}
       {catalogFiltersHaveActiveFilter(filters) ? (
         <Button type="button" variant="ghost" size="sm" onClick={clearAllFilters}>
-          Xóa tất cả
+          {common("clearAll")}
         </Button>
       ) : null}
     </div>

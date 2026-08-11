@@ -7,7 +7,9 @@
     "retrying": "Đang thử lại...",
     "loadMore": "Xem thêm",
     "allProducts": "Tất cả sản phẩm",
-    "products": "Sản phẩm"
+    "products": "Sản phẩm",
+    "home": "Trang chủ",
+    "breadcrumbs": "Đường dẫn"
   },
   "Navigation": {
     "products": "Sản phẩm",
@@ -18,7 +20,15 @@
     "admin": "Khu vực quản trị",
     "signOut": "Đăng xuất",
     "menuTitle": "Danh mục",
-    "menuDescription": "Tìm nhanh sản phẩm và khu vực tài khoản."
+    "menuDescription": "Tìm nhanh sản phẩm và khu vực tài khoản.",
+    "shippingBanner": "Miễn phí giao hàng cho đơn từ 1.000.000 đ. Đổi trả trong 30 ngày.",
+    "searchLabel": "Tìm kiếm sản phẩm",
+    "searchPlaceholder": "Tìm sản phẩm, thương hiệu...",
+    "searchAction": "Tìm",
+    "myAccount": "Tài khoản của tôi",
+    "accountOf": "Tài khoản của {name}",
+    "signedOut": "Đã đăng xuất.",
+    "signOutConnectionError": "Đã đăng xuất trên trình duyệt này, nhưng không thể xác nhận với máy chủ. Vui lòng kiểm tra kết nối."
   },
   "LanguageSwitcher": {
     "label": "Ngôn ngữ",
@@ -71,7 +81,8 @@
     "nextPageError": "Không thể tải thêm sản phẩm. Vui lòng thử lại.",
     "retryNextPage": "Thử tải lại",
     "loadMoreProducts": "Xem thêm sản phẩm",
-    "allProductsShown": "Đã hiển thị toàn bộ sản phẩm."
+    "allProductsShown": "Đã hiển thị toàn bộ sản phẩm.",
+    "productCount": "{count} sản phẩm"
   },
   "Product": {
     "metadataFallbackTitle": "Sản phẩm",
@@ -97,7 +108,11 @@
     "noImage": "{productName}, chưa có ảnh",
     "imageAlt": "{productName}, ảnh {index}",
     "viewImage": "Xem ảnh {index}",
-    "viewImageWithAlt": "Xem ảnh {index}: {alt}"
+    "viewImageWithAlt": "Xem ảnh {index}: {alt}",
+    "decreaseQuantity": "Giảm số lượng",
+    "increaseQuantity": "Tăng số lượng",
+    "notFoundDescription": "Sản phẩm bạn đang tìm không tồn tại hoặc không còn được bán.",
+    "backToCatalog": "Quay lại danh sách sản phẩm"
   },
   "Accessibility": {
     "home": "SEN, về trang chủ",
@@ -110,7 +125,8 @@
     "appliedFilters": "Bộ lọc đang áp dụng",
     "filterByCategory": "Lọc theo danh mục",
     "loadingProducts": "Đang tải sản phẩm",
-    "productImages": "Ảnh sản phẩm"
+    "productImages": "Ảnh sản phẩm",
+    "toggleTheme": "Chuyển giao diện sáng hoặc tối"
   },
   "Errors": {
     "connection": "Đã có lỗi xảy ra khi kết nối máy chủ. Vui lòng thử lại.",

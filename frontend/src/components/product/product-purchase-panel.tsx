@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { QuantitySelector } from "@/components/commerce/quantity-selector";
@@ -38,6 +39,7 @@ export function ProductPurchasePanel({
   options: ProductOption[];
   variants: ProductVariant[];
 }) {
+  const t = useTranslations("Product");
   const [selection, setSelection] = useState<VariantSelection>(() => buildInitialSelection(options, variants));
   const [quantity, setQuantity] = useState(1);
   const router = useRouter();
@@ -71,7 +73,7 @@ export function ProductPurchasePanel({
         quantity,
       },
       {
-        onSuccess: () => toast.success("Đã thêm vào giỏ hàng."),
+        onSuccess: () => toast.success(t("addedToCart")),
         onError: (error) => toast.error(getApiErrorMessage(error)),
       },
     );
@@ -84,16 +86,21 @@ export function ProductPurchasePanel({
       <ProductVariantSelector options={options} variants={variants} selection={selection} onSelect={handleSelect} />
 
       {hasVariants && !selectionComplete ? (
-        <p className="text-sm text-muted-foreground">Vui lòng chọn đầy đủ tùy chọn để xem tình trạng còn hàng.</p>
+        <p className="text-sm text-muted-foreground">{t("selectOptions")}</p>
       ) : null}
 
       <div>
-        <p className="mb-3 text-sm font-semibold">Số lượng</p>
+        <p className="mb-3 text-sm font-semibold">{t("quantity")}</p>
         <QuantitySelector
           value={Math.min(quantity, Math.max(1, maxQuantity))}
           onChange={(next) => setQuantity(Math.max(1, Math.min(next, Math.max(1, maxQuantity))))}
           max={Math.max(1, maxQuantity)}
           disabled={soldOut || !selectionComplete}
+          labels={{
+            quantity: t("quantity"),
+            decrease: t("decreaseQuantity"),
+            increase: t("increaseQuantity"),
+          }}
         />
       </div>
 
@@ -105,13 +112,13 @@ export function ProductPurchasePanel({
           onClick={handleAddToCart}
         >
           <ShoppingBag aria-hidden="true" />
-          {addCartItem.isPending ? "Đang thêm..." : "Thêm vào giỏ hàng"}
+          {addCartItem.isPending ? t("addingToCart") : t("addToCart")}
         </Button>
       </div>
 
       {soldOut ? (
         <p className="rounded-xl bg-destructive/10 p-4 text-sm font-medium text-destructive">
-          Sản phẩm đang tạm hết hàng với tùy chọn đã chọn.
+          {t("soldOut")}
         </p>
       ) : null}
     </div>

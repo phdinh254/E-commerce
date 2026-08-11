@@ -7,7 +7,9 @@
     "retrying": "Trying again...",
     "loadMore": "View more",
     "allProducts": "All products",
-    "products": "Products"
+    "products": "Products",
+    "home": "Home",
+    "breadcrumbs": "Breadcrumbs"
   },
   "Navigation": {
     "products": "Products",
@@ -18,7 +20,15 @@
     "admin": "Admin area",
     "signOut": "Sign out",
     "menuTitle": "Menu",
-    "menuDescription": "Quickly find products and account pages."
+    "menuDescription": "Quickly find products and account pages.",
+    "shippingBanner": "Free shipping on orders over ₫1,000,000. 30-day returns.",
+    "searchLabel": "Search products",
+    "searchPlaceholder": "Search products and brands...",
+    "searchAction": "Search",
+    "myAccount": "My account",
+    "accountOf": "{name}'s account",
+    "signedOut": "Signed out.",
+    "signOutConnectionError": "You have been signed out in this browser, but the server could not be reached. Please check your connection."
   },
   "LanguageSwitcher": {
     "label": "Language",
@@ -71,7 +81,8 @@
     "nextPageError": "Could not load more products. Please try again.",
     "retryNextPage": "Load again",
     "loadMoreProducts": "View more products",
-    "allProductsShown": "You have reached the end of the product list."
+    "allProductsShown": "You have reached the end of the product list.",
+    "productCount": "{count} products"
   },
   "Product": {
     "metadataFallbackTitle": "Product",
@@ -97,7 +108,11 @@
     "noImage": "{productName}, no image available",
     "imageAlt": "{productName}, image {index}",
     "viewImage": "View image {index}",
-    "viewImageWithAlt": "View image {index}: {alt}"
+    "viewImageWithAlt": "View image {index}: {alt}",
+    "decreaseQuantity": "Decrease quantity",
+    "increaseQuantity": "Increase quantity",
+    "notFoundDescription": "The product you are looking for does not exist or is no longer available.",
+    "backToCatalog": "Back to products"
   },
   "Accessibility": {
     "home": "SEN, go to home page",
@@ -110,7 +125,8 @@
     "appliedFilters": "Applied filters",
     "filterByCategory": "Filter by category",
     "loadingProducts": "Loading products",
-    "productImages": "Product images"
+    "productImages": "Product images",
+    "toggleTheme": "Switch between light and dark theme"
   },
   "Errors": {
     "connection": "There was a problem connecting to the server. Please try again.",

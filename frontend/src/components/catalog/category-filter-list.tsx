@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { Category } from "@/types/catalog";
 
@@ -43,11 +44,13 @@ export function CategoryFilterList({
   value: string | null;
   onSelect: (slug: string | null) => void;
 }) {
+  const t = useTranslations("Catalog");
+  const accessibility = useTranslations("Accessibility");
   const tree = buildCategoryTree(categories);
 
   return (
-    <div role="radiogroup" aria-label="Lọc theo danh mục" className="grid gap-1">
-      <CategoryRow label="Tất cả sản phẩm" selected={value === null} onSelect={() => onSelect(null)} />
+    <div role="radiogroup" aria-label={accessibility("filterByCategory")} className="grid gap-1">
+      <CategoryRow label={t("allCategories")} selected={value === null} onSelect={() => onSelect(null)} />
       {tree.map((root) => (
         <div key={root.id}>
           <CategoryRow label={root.name} selected={value === root.slug} onSelect={() => onSelect(root.slug)} />

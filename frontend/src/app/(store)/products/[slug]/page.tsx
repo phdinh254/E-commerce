@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { isAxiosError } from "axios";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { normalizeLocale } from "@/i18n/locale";
 import { productsApi } from "@/lib/api/products";
 import { ProductDetailView } from "@/components/product/product-detail-view";
@@ -18,6 +18,7 @@ import { ProductDetailView } from "@/components/product/product-detail-view";
  */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
+  const t = await getTranslations("Product");
   try {
     const locale = normalizeLocale(await getLocale());
     const product = await productsApi.getBySlug(slug, locale);
@@ -27,12 +28,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     };
   } catch (error) {
     if (isAxiosError(error) && error.response?.status === 404) {
-      return { title: "Không tìm thấy sản phẩm" };
+      return { title: t("metadataNotFoundTitle") };
     }
     // Metadata generation must never crash the route on a transient backend
     // error — fall back to a generic title; the client view will surface
     // the real error state with a retry action.
-    return { title: "Sản phẩm" };
+    return { title: t("metadataFallbackTitle") };
   }
 }
 

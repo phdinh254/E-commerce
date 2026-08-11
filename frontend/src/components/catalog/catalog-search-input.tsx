@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -9,6 +10,7 @@ import { useDebouncedValue, SEARCH_DEBOUNCE_MS } from "@/lib/hooks/use-debounced
 import { useCatalogFilters } from "@/lib/catalog/use-catalog-filters";
 
 export function CatalogSearchInput({ className }: { className?: string }) {
+  const t = useTranslations("Catalog");
   const { filters, setSearch } = useCatalogFilters();
   const [draft, setDraft] = useState(filters.q);
   const [isComposing, setIsComposing] = useState(false);
@@ -53,7 +55,7 @@ export function CatalogSearchInput({ className }: { className?: string }) {
     >
       <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" aria-hidden="true" />
       <Input
-        aria-label="Tìm kiếm sản phẩm"
+        aria-label={t("searchLabel")}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onCompositionStart={() => setIsComposing(true)}
@@ -61,7 +63,7 @@ export function CatalogSearchInput({ className }: { className?: string }) {
           setIsComposing(false);
           setDraft(event.currentTarget.value);
         }}
-        placeholder="Tìm sản phẩm theo tên hoặc mã..."
+        placeholder={t("searchPlaceholder")}
         className="h-11 rounded-xl bg-card pl-9 pr-10"
       />
       {draft ? (
@@ -69,7 +71,7 @@ export function CatalogSearchInput({ className }: { className?: string }) {
           type="button"
           variant="ghost"
           size="icon"
-          aria-label="Xóa từ khóa tìm kiếm"
+          aria-label={t("clearSearch")}
           className="absolute right-1.5"
           onClick={() => {
             setDraft("");

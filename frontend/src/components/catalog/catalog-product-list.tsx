@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { useCatalogFilters } from "@/lib/catalog/use-catalog-filters";
 import { useInfiniteProducts } from "@/lib/hooks/use-infinite-products";
@@ -17,6 +18,7 @@ import {
 import type { CatalogProduct } from "@/types/catalog";
 
 export function CatalogProductList() {
+  const t = useTranslations("Catalog");
   const { filters, clearAllFilters } = useCatalogFilters();
   const categoriesQuery = useCategories();
   const categorySlugToId = useMemo(() => {
@@ -86,6 +88,9 @@ export function CatalogProductList() {
 
   return (
     <div>
+      <p className="mb-5 text-sm text-muted-foreground" aria-live="polite">
+        {t("productCount", { count: data?.pages[0]?.meta.total ?? products.length })}
+      </p>
       <div
         className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 lg:grid-cols-3 xl:grid-cols-4 xl:gap-x-6"
         aria-live="polite"
@@ -104,12 +109,12 @@ export function CatalogProductList() {
             <CatalogProductGridSkeleton count={4} />
           ) : (
             <Button type="button" variant="outline" size="lg" onClick={() => fetchNextPage()}>
-              Xem thêm sản phẩm
+              {t("loadMoreProducts")}
             </Button>
           )}
         </div>
       ) : (
-        <p className="mt-10 text-center text-sm text-muted-foreground">Đã hiển thị toàn bộ sản phẩm.</p>
+        <p className="mt-10 text-center text-sm text-muted-foreground">{t("allProductsShown")}</p>
       )}
     </div>
   );

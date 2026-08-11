@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Container } from "@/components/layout/container";
 import { Breadcrumbs } from "@/components/commerce/breadcrumbs";
 import { CatalogSearchInput } from "@/components/catalog/catalog-search-input";
@@ -19,18 +20,20 @@ import { useCategories } from "@/lib/hooks/use-categories";
  * app/(store)/search/page.tsx) rather than duplicating this tree.
  */
 export function CatalogPage() {
+  const t = useTranslations("Catalog");
+  const common = useTranslations("Common");
   const { filters } = useCatalogFilters();
   const categoriesQuery = useCategories();
   const currentCategory = categoriesQuery.data?.find((c) => c.slug === filters.categorySlug);
 
-  const title = currentCategory?.name ?? (filters.q ? `Kết quả cho "${filters.q}"` : "Tất cả sản phẩm");
+  const title = currentCategory?.name ?? (filters.q ? t("searchResults", { query: filters.q }) : t("title"));
   const description =
     currentCategory?.description ??
-    "Thiết bị và đồ dùng được tuyển chọn dựa trên chất lượng hoàn thiện, công năng và trải nghiệm lâu dài.";
+    t("description");
 
   return (
     <Container className="py-8 sm:py-10 lg:py-12">
-      <Breadcrumbs items={[{ label: currentCategory?.name ?? "Sản phẩm" }]} />
+      <Breadcrumbs items={[{ label: currentCategory?.name ?? common("products") }]} />
 
       <div className="mt-6 border-b pb-7">
         <h1 className="text-balance text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">{title}</h1>

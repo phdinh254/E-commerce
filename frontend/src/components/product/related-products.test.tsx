@@ -5,11 +5,11 @@ import type { ReactNode } from "react";
 import { productsApi } from "@/lib/api/products";
 import { RelatedProducts } from "./related-products";
 import type { PaginatedProducts } from "@/types/catalog";
+import { IntlTestProvider } from "@/test/intl-test-provider";
 
 vi.mock("@/lib/api/products", () => ({
   productsApi: { list: vi.fn() },
 }));
-vi.mock("next-intl", () => ({ useLocale: () => "vi" }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -17,7 +17,11 @@ beforeEach(() => {
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <IntlTestProvider>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </IntlTestProvider>
+  );
 }
 
 function product(id: string): PaginatedProducts["items"][number] {
