@@ -5,6 +5,7 @@ import { isAxiosError } from "axios";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatePanel } from "@/components/feedback/state-panel";
 import { ProductForm } from "@/components/admin/products/product-form";
+import { ProductImagesManager } from "@/components/admin/products/product-images-manager";
 import { useAdminProductDetail } from "@/lib/hooks/use-admin-product-detail";
 
 function EditFormSkeleton() {
@@ -61,5 +62,10 @@ export function AdminProductEditView({ id }: { id: string }) {
     );
   }
 
-  return <ProductForm product={data} />;
+  return (
+    <>
+      <ProductForm product={data} />
+      <ProductImagesManager productId={data.id} />
+    </>
+  );
 }

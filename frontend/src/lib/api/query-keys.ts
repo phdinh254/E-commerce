@@ -51,6 +51,12 @@ export const queryKeys = {
         ["admin", "products", "list", normalizeLocale(locale), filters] as const,
       detail: (locale: string, id: string) =>
         ["admin", "products", "detail", normalizeLocale(locale), id] as const,
+      // No locale, same reasoning as `queryKeys.products.images` (the public
+      // equivalent): `altText` is plain admin-entered text, never resolved
+      // through the Ch20 backend-i18n translation-entity pipeline the way
+      // Product `name`/`description` are, so there is no vi/en variant of
+      // this response to keep separate in the cache.
+      images: (productId: string) => ["admin", "products", "images", productId] as const,
     },
   },
 };

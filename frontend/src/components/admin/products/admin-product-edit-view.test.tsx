@@ -5,6 +5,10 @@ import { useAdminProductDetail } from "@/lib/hooks/use-admin-product-detail";
 import { useCategories } from "@/lib/hooks/use-categories";
 import { useCreateAdminProduct } from "@/lib/hooks/use-create-admin-product";
 import { useUpdateAdminProduct } from "@/lib/hooks/use-update-admin-product";
+import { useAdminProductImages } from "@/lib/hooks/use-admin-product-images";
+import { useUploadAdminProductImages } from "@/lib/hooks/use-upload-admin-product-images";
+import { useUpdateAdminProductImage } from "@/lib/hooks/use-update-admin-product-image";
+import { useDeleteAdminProductImage } from "@/lib/hooks/use-delete-admin-product-image";
 import { IntlTestProvider } from "@/test/intl-test-provider";
 import type { AdminProduct } from "@/lib/api/admin-products";
 
@@ -14,6 +18,13 @@ vi.mock("@/lib/hooks/use-admin-product-detail", () => ({ useAdminProductDetail: 
 vi.mock("@/lib/hooks/use-categories");
 vi.mock("@/lib/hooks/use-create-admin-product", () => ({ useCreateAdminProduct: vi.fn() }));
 vi.mock("@/lib/hooks/use-update-admin-product", () => ({ useUpdateAdminProduct: vi.fn() }));
+// ProductImagesManager (rendered once a product has loaded) owns its own
+// image-list/upload/edit/delete hooks and tests — here we only need them
+// stubbed so this view test isn't exercising a real network call.
+vi.mock("@/lib/hooks/use-admin-product-images", () => ({ useAdminProductImages: vi.fn() }));
+vi.mock("@/lib/hooks/use-upload-admin-product-images", () => ({ useUploadAdminProductImages: vi.fn() }));
+vi.mock("@/lib/hooks/use-update-admin-product-image", () => ({ useUpdateAdminProductImage: vi.fn() }));
+vi.mock("@/lib/hooks/use-delete-admin-product-image", () => ({ useDeleteAdminProductImage: vi.fn() }));
 
 const PRODUCT: AdminProduct = {
   id: "p1",
@@ -46,6 +57,16 @@ beforeEach(() => {
   vi.mocked(useCategories).mockReturnValue({ data: [] } as never);
   vi.mocked(useCreateAdminProduct).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
   vi.mocked(useUpdateAdminProduct).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
+  vi.mocked(useAdminProductImages).mockReturnValue({
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    data: [],
+    refetch: vi.fn(),
+  } as never);
+  vi.mocked(useUploadAdminProductImages).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
+  vi.mocked(useUpdateAdminProductImage).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
+  vi.mocked(useDeleteAdminProductImage).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
 });
 
 describe("AdminProductEditView", () => {
