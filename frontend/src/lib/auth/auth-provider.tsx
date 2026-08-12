@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiClient, setAccessToken } from "@/lib/api/client";
 import { authApi } from "@/lib/api/auth";
 import type { User } from "@/types/commerce";
@@ -28,6 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUserState] = useState<User | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
   const attemptedRef = useRef(false);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (attemptedRef.current) return;
@@ -71,9 +73,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setUserState(null);
       setStatus("unauthenticated");
+      // Every cached query (Admin dashboard/product data, account/cart/order
+      // data, anything else fetched this session) is scoped to whoever was
+      // signed in. Without this, a different user signing in afterward in
+      // the same browser tab could briefly see the previous session's
+      // cached responses (e.g. Admin metrics) before any query refetches.
+      queryClient.clear();
     }
     return { serverRevoked };
-  }, []);
+  }, [queryClient]);
 
   const value = useMemo(
     () => ({ user, status, setUser, logout }),

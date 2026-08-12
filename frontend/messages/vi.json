@@ -151,6 +151,18 @@
       "title": "Bạn không có quyền truy cập",
       "description": "Khu vực này chỉ dành cho quản trị viên. Nếu bạn cho rằng đây là nhầm lẫn, vui lòng liên hệ quản trị hệ thống.",
       "backToStore": "Quay lại cửa hàng"
+    },
+    "dashboard": {
+      "title": "Tổng quan",
+      "description": "Số liệu sản phẩm thời gian thực từ hệ thống.",
+      "totalProducts": "Tổng số sản phẩm",
+      "activeProducts": "Đang hoạt động",
+      "inactiveProducts": "Ngừng hoạt động",
+      "featuredProducts": "Sản phẩm nổi bật",
+      "loading": "Đang tải số liệu tổng quan",
+      "errorTitle": "Không thể tải số liệu",
+      "viewProducts": "Xem danh sách sản phẩm",
+      "createProduct": "Tạo sản phẩm"
     }
   },
   "Errors": {

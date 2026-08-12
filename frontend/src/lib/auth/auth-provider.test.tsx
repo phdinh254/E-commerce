@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, waitFor, act, cleanup } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { AuthProvider, useAuth } from "./auth-provider";
 import { apiClient, setAccessToken } from "@/lib/api/client";
@@ -18,9 +19,21 @@ vi.mock("@/lib/api/auth", () => ({
   authApi: { logout: vi.fn() },
 }));
 
-function wrapper({ children }: { children: ReactNode }) {
-  return <AuthProvider>{children}</AuthProvider>;
+function makeWrapper() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  function wrapper({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>{children}</AuthProvider>
+      </QueryClientProvider>
+    );
+  }
+  return { wrapper, queryClient };
 }
+
+const { wrapper } = makeWrapper();
 
 const mockUser = {
   id: "u1",
@@ -95,6 +108,44 @@ describe("AuthProvider", () => {
 
     const outcome = await act(() => result.current.logout());
     expect(outcome).toEqual({ serverRevoked: true });
+  });
+
+  it("logout clears every cached query, so a different user signing in afterward never sees stale session data", async () => {
+    const { wrapper: isolatedWrapper, queryClient } = makeWrapper();
+    vi.mocked(apiClient.post).mockResolvedValue({
+      data: { accessToken: "token-1", user: mockUser },
+    });
+    vi.mocked(authApi.logout).mockResolvedValue(undefined);
+
+    queryClient.setQueryData(["admin", "dashboard-metrics"], { totalProducts: 42 });
+    expect(queryClient.getQueryData(["admin", "dashboard-metrics"])).toEqual({
+      totalProducts: 42,
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper: isolatedWrapper });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+
+    await act(() => result.current.logout());
+
+    expect(queryClient.getQueryData(["admin", "dashboard-metrics"])).toBeUndefined();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it("logout still clears cached queries even when the server call fails", async () => {
+    const { wrapper: isolatedWrapper, queryClient } = makeWrapper();
+    vi.mocked(apiClient.post).mockResolvedValue({
+      data: { accessToken: "token-1", user: mockUser },
+    });
+    vi.mocked(authApi.logout).mockRejectedValue(new Error("network down"));
+
+    queryClient.setQueryData(["admin", "dashboard-metrics"], { totalProducts: 7 });
+
+    const { result } = renderHook(() => useAuth(), { wrapper: isolatedWrapper });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+
+    await act(() => result.current.logout());
+
+    expect(queryClient.getQueryData(["admin", "dashboard-metrics"])).toBeUndefined();
   });
 
   it("throws when useAuth is called outside an AuthProvider", () => {

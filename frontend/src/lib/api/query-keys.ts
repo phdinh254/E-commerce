@@ -31,5 +31,14 @@ export const queryKeys = {
   addresses: {
     all: ["addresses"] as const,
   },
-  admin: { resource: (name: string) => ["admin", name] as const },
+  admin: {
+    resource: (name: string) => ["admin", name] as const,
+    // Aggregate product counts only — no localized text in the response
+    // (see `adminApi.getDashboardMetrics`), so unlike `products.*`/
+    // `categories.*` this key intentionally omits `locale`: including it
+    // would fragment the cache across vi/en for data that is identical
+    // either way, and would leave a stale vi-locale entry behind after a
+    // user switches locale instead of reusing what's already cached.
+    dashboardMetrics: ["admin", "dashboard-metrics"] as const,
+  },
 };

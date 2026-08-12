@@ -151,6 +151,18 @@
       "title": "You don't have access",
       "description": "This area is for administrators only. If you believe this is a mistake, please contact a system administrator.",
       "backToStore": "Back to store"
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "description": "Real-time product metrics from the system.",
+      "totalProducts": "Total products",
+      "activeProducts": "Active",
+      "inactiveProducts": "Inactive",
+      "featuredProducts": "Featured products",
+      "loading": "Loading dashboard metrics",
+      "errorTitle": "Couldn't load metrics",
+      "viewProducts": "View product list",
+      "createProduct": "Create product"
     }
   },
   "Errors": {
