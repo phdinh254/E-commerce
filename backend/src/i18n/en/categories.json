@@ -1,0 +1,12 @@
+{
+  "errors": {
+    "not_found": "Category not found",
+    "conflict": "A category with this data already exists",
+    "invalid_slug": "Could not build a valid slug from the data provided",
+    "has_children": "Cannot delete a category that still has subcategories. Delete or move the subcategories first.",
+    "parent_not_found": "The parent category does not exist or has been deleted",
+    "self_parent": "A category cannot be its own parent",
+    "parent_cycle": "Cannot set a subcategory as its own parent (would create a cycle)",
+    "slug_already_exists": "This category slug already exists"
+  }
+}

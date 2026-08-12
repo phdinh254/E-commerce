@@ -106,6 +106,15 @@ export const envValidationSchema = Joi.object({
     .min(1)
     .default(300),
 
+  // i18n (UI/system translations only — see I18nModule registration in
+  // app.module.ts for the UI-vs-content translation split). Deeper
+  // validation (locale-code shape, fallback-must-be-supported) happens in
+  // src/config/configuration.ts so it can normalize (trim/lowercase/dedupe)
+  // the comma-separated list before checking it — that's awkward to express
+  // as a single Joi rule, but it still runs at boot and fails fast.
+  I18N_FALLBACK_LANGUAGE: Joi.string().default('vi'),
+  I18N_SUPPORTED_LANGUAGES: Joi.string().default('vi,en'),
+
   LOG_LEVEL: Joi.string()
     .valid('fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent')
     .when('NODE_ENV', {

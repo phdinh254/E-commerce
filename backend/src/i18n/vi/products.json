@@ -1,0 +1,14 @@
+{
+  "errors": {
+    "not_found": "Không tìm thấy sản phẩm",
+    "conflict": "Sản phẩm với dữ liệu này đã tồn tại",
+    "invalid_slug": "Không thể tạo slug hợp lệ từ dữ liệu đã cung cấp",
+    "invalid_price_range": "minPrice không được lớn hơn maxPrice",
+    "category_not_found": "Danh mục không tồn tại hoặc đã bị xóa",
+    "slug_or_sku_already_exists": "Slug hoặc SKU sản phẩm đã tồn tại",
+    "option_not_found": "Không tìm thấy option của sản phẩm này",
+    "option_already_exists": "Tên option hoặc value đã tồn tại trong sản phẩm này",
+    "attribute_not_found": "Không tìm thấy thuộc tính của sản phẩm này",
+    "attribute_already_exists": "Tên thuộc tính đã tồn tại trong sản phẩm này"
+  }
+}

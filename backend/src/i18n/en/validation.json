@@ -1,0 +1,16 @@
+{
+  "is_not_empty": "This field must not be empty",
+  "is_uuid": "This field must be a valid UUID",
+  "max_length": "This field exceeds the maximum allowed length ({constraints.0} characters)",
+  "min_length": "This field is shorter than the minimum allowed length ({constraints.0} characters)",
+  "is_string": "This field must be a string",
+  "min": "This field is below the minimum allowed value ({constraints.0})",
+  "max": "This field exceeds the maximum allowed value ({constraints.0})",
+  "is_enum": "This field must be one of the allowed values",
+  "is_int": "This field must be an integer",
+  "is_boolean": "This field must be a boolean value",
+  "invalid_slug_format": "slug may only contain lowercase letters, numbers, and hyphens",
+  "invalid_sku_format": "sku may only contain uppercase letters, numbers, hyphens, or underscores, and must not start/end with a special character",
+  "duplicate_locale": "A translation for this locale already exists",
+  "unsupported_locale": "This locale is not supported"
+}

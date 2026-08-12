@@ -1,0 +1,14 @@
+{
+  "errors": {
+    "not_found": "Product not found",
+    "conflict": "A product with this data already exists",
+    "invalid_slug": "Could not build a valid slug from the data provided",
+    "invalid_price_range": "minPrice must not be greater than maxPrice",
+    "category_not_found": "The category does not exist or has been deleted",
+    "slug_or_sku_already_exists": "This product slug or SKU already exists",
+    "option_not_found": "Option not found for this product",
+    "option_already_exists": "This option or value name already exists on this product",
+    "attribute_not_found": "Attribute not found for this product",
+    "attribute_already_exists": "This attribute name already exists on this product"
+  }
+}

@@ -108,6 +108,70 @@ export interface ProductCacheConfig {
   featuredTtlSeconds: number;
 }
 
+/**
+ * UI/system translation config only (nestjs-i18n resource files under
+ * src/i18n/{locale}/*.json). Content translations (Category/Product name &
+ * description per locale, etc.) are a separate future concern — see the
+ * doc comment above I18nModule.forRootAsync in app.module.ts.
+ */
+export interface I18nConfig {
+  fallbackLanguage: string;
+  supportedLanguages: string[];
+}
+
+const LOCALE_CODE_REGEX = /^[a-z]{2}(-[a-z]{2})?$/i;
+
+function parseSupportedLanguages(raw: string): string[] {
+  const languages = Array.from(
+    new Set(
+      raw
+        .split(',')
+        .map((lang) => lang.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  );
+
+  if (languages.length === 0) {
+    throw new Error(
+      'I18N_SUPPORTED_LANGUAGES must contain at least one locale code',
+    );
+  }
+
+  for (const lang of languages) {
+    if (!LOCALE_CODE_REGEX.test(lang)) {
+      throw new Error(
+        `I18N_SUPPORTED_LANGUAGES contains an invalid locale code: "${lang}"`,
+      );
+    }
+  }
+
+  return languages;
+}
+
+function buildI18nConfig(): I18nConfig {
+  const fallbackLanguage = (process.env.I18N_FALLBACK_LANGUAGE ?? 'vi')
+    .trim()
+    .toLowerCase();
+  const supportedLanguages = parseSupportedLanguages(
+    process.env.I18N_SUPPORTED_LANGUAGES ?? 'vi,en',
+  );
+
+  if (!LOCALE_CODE_REGEX.test(fallbackLanguage)) {
+    throw new Error(
+      `I18N_FALLBACK_LANGUAGE is not a valid locale code: "${fallbackLanguage}"`,
+    );
+  }
+
+  if (!supportedLanguages.includes(fallbackLanguage)) {
+    throw new Error(
+      `I18N_FALLBACK_LANGUAGE ("${fallbackLanguage}") must be included in ` +
+        `I18N_SUPPORTED_LANGUAGES (${supportedLanguages.join(', ')})`,
+    );
+  }
+
+  return { fallbackLanguage, supportedLanguages };
+}
+
 function defaultLogLevel(nodeEnv: string): LogLevel {
   if (nodeEnv === 'production') return 'info';
   if (nodeEnv === 'test') return 'silent';
@@ -218,4 +282,5 @@ export default () => ({
       10,
     ),
   },
+  i18n: buildI18nConfig(),
 });

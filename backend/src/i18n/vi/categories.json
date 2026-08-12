@@ -1,0 +1,12 @@
+{
+  "errors": {
+    "not_found": "Không tìm thấy danh mục",
+    "conflict": "Danh mục với dữ liệu này đã tồn tại",
+    "invalid_slug": "Không thể tạo slug hợp lệ từ dữ liệu đã cung cấp",
+    "has_children": "Không thể xóa danh mục còn danh mục con. Hãy xóa hoặc chuyển danh mục con trước.",
+    "parent_not_found": "Danh mục cha không tồn tại hoặc đã bị xóa",
+    "self_parent": "Danh mục không thể là cha của chính nó",
+    "parent_cycle": "Không thể đặt danh mục con làm cha (tạo vòng lặp)",
+    "slug_already_exists": "Slug danh mục đã tồn tại"
+  }
+}
