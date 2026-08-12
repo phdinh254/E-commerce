@@ -123,3 +123,26 @@ export class SuggestionResponseDto {
   @ApiProperty({ type: [String] })
   data: string[];
 }
+
+/**
+ * Ch22 — Admin dashboard metrics, Product-scoped only. Deliberately does
+ * NOT include revenue/order/customer/stock/trend fields: those either have
+ * no backing module yet (Inventory) or no historical snapshot data to
+ * compute a real trend from — fabricating either would violate the Ch22
+ * spec. Aggregate-only; never leaks per-product data or `deletedAt`.
+ */
+export class AdminDashboardMetricsDto {
+  @ApiProperty({ description: 'Tổng số sản phẩm chưa bị xóa mềm' })
+  totalProducts: number;
+
+  @ApiProperty({ description: 'Số sản phẩm đang hoạt động (isActive=true)' })
+  activeProducts: number;
+
+  @ApiProperty({
+    description: 'Số sản phẩm ngừng hoạt động (isActive=false)',
+  })
+  inactiveProducts: number;
+
+  @ApiProperty({ description: 'Số sản phẩm nổi bật (isFeatured=true)' })
+  featuredProducts: number;
+}

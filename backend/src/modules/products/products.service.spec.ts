@@ -79,6 +79,7 @@ describe('ProductsService', () => {
       | 'findTranslationsByProductIds'
       | 'findTranslationsByProductId'
       | 'saveWithTranslations'
+      | 'getAdminMetrics'
     >
   >;
   let categoriesService: jest.Mocked<
@@ -130,6 +131,7 @@ describe('ProductsService', () => {
       saveWithTranslations: jest.fn((entity: ProductEntity) =>
         Promise.resolve(buildProduct(entity)),
       ),
+      getAdminMetrics: jest.fn(),
     };
     categoriesService = {
       findRef: jest.fn(),
@@ -323,6 +325,96 @@ describe('ProductsService', () => {
       await expect(service.findActiveById('prod-1')).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe('findAdminById (Ch22)', () => {
+    it('returns an inactive product (public findActiveById would 404 on it)', async () => {
+      repository.findById.mockResolvedValue(buildProduct({ isActive: false }));
+
+      const result = await service.findAdminById('prod-1');
+      expect(result.id).toBe('prod-1');
+      expect(result.isActive).toBe(false);
+    });
+
+    it('returns an active product too', async () => {
+      repository.findById.mockResolvedValue(buildProduct({ isActive: true }));
+      const result = await service.findAdminById('prod-1');
+      expect(result.isActive).toBe(true);
+    });
+
+    it('throws 404 for a genuinely nonexistent or soft-deleted product ID', async () => {
+      // ProductsRepository.findById already excludes soft-deleted rows, so
+      // "soft-deleted" and "nonexistent" both surface as null here.
+      repository.findById.mockResolvedValue(null);
+      await expect(service.findAdminById('missing')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('findAllAdmin (Ch22)', () => {
+    it('queries with activeOnly: false so inactive products are included', async () => {
+      repository.findMany.mockResolvedValue([[], 0]);
+
+      await service.findAllAdmin({
+        page: 1,
+        limit: 20,
+        sortOrder: 'DESC',
+      } as never);
+
+      expect(repository.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ activeOnly: false }),
+      );
+    });
+
+    it('returns both active and inactive products in the same result set', async () => {
+      const active = buildProduct({ id: 'prod-1', isActive: true });
+      const inactive = buildProduct({ id: 'prod-2', isActive: false });
+      repository.findMany.mockResolvedValue([[active, inactive], 2]);
+
+      const result = await service.findAllAdmin({
+        page: 1,
+        limit: 20,
+        sortOrder: 'DESC',
+      } as never);
+
+      expect(result.items.map((i) => i.id)).toEqual(['prod-1', 'prod-2']);
+      expect(result.items.map((i) => i.isActive)).toEqual([true, false]);
+      expect(result.meta.total).toBe(2);
+    });
+
+    it('rejects an invalid price range (min > max), same as the public list', async () => {
+      await expect(
+        service.findAllAdmin({
+          page: 1,
+          limit: 20,
+          sortOrder: 'DESC',
+          minPrice: 100,
+          maxPrice: 50,
+        } as never),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('getAdminMetrics (Ch22)', () => {
+    it('returns the counts from the repository as-is (thin pass-through)', async () => {
+      repository.getAdminMetrics.mockResolvedValue({
+        totalProducts: 10,
+        activeProducts: 7,
+        inactiveProducts: 3,
+        featuredProducts: 2,
+      });
+
+      const result = await service.getAdminMetrics();
+
+      expect(result).toEqual({
+        totalProducts: 10,
+        activeProducts: 7,
+        inactiveProducts: 3,
+        featuredProducts: 2,
+      });
+      expect(repository.getAdminMetrics).toHaveBeenCalledTimes(1);
     });
   });
 

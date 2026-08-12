@@ -15,6 +15,7 @@ import { SuggestionQueryDto } from './dto/suggestion-query.dto';
 import { FeaturedQueryDto } from './dto/featured-query.dto';
 import { ProductTranslationInputDto } from './dto/product-translation-input.dto';
 import {
+  AdminDashboardMetricsDto,
   FeaturedProductResponseDto,
   PaginatedProductResponseDto,
   ProductResponseDto,
@@ -182,6 +183,78 @@ export class ProductsService {
 
     await this.productsCacheService.setSearch(cacheKey, result);
     return result;
+  }
+
+  /**
+   * Ch22 — Admin list: same query shape/pagination/sort/search as
+   * `findAllActive`, but does NOT filter `isActive` (an Admin needs to see
+   * both active and inactive products, e.g. to reactivate one). Reuses
+   * `ProductsRepository.findMany` with `activeOnly: false` rather than a
+   * second query method. Deliberately bypasses the public search cache
+   * (`ProductsCacheService`) — that cache is keyed/sized for the public,
+   * active-only result set and an Admin's inactive-inclusive view is a
+   * different, low-traffic query shape not worth adding cache complexity for.
+   */
+  async findAllAdmin(
+    query: QueryProductDto,
+  ): Promise<PaginatedProductResponseDto> {
+    if (
+      query.minPrice !== undefined &&
+      query.maxPrice !== undefined &&
+      query.minPrice > query.maxPrice
+    ) {
+      throw translatableBadRequestException(
+        'INVALID_PRICE_RANGE',
+        'products.errors.invalid_price_range',
+        this.translate('products.errors.invalid_price_range'),
+      );
+    }
+
+    const [items, total] = await this.productsRepository.findMany({
+      page: query.page,
+      limit: query.limit,
+      search: query.search,
+      categoryId: query.categoryId,
+      activeOnly: false,
+      sortBy: query.sortBy,
+      sortOrder: query.sortOrder,
+      minPrice: query.minPrice,
+      maxPrice: query.maxPrice,
+    });
+
+    const responses = await this.toResponseList(items);
+    return {
+      items: responses,
+      meta: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+  }
+
+  /**
+   * Ch22 — Admin detail: same as `findActiveById` but does not filter
+   * `isActive` (Admin can view/edit an inactive product to reactivate it).
+   * Still 404s on a soft-deleted or genuinely-missing ID, via
+   * `ProductsRepository.findById`, which already excludes soft-deleted rows.
+   */
+  async findAdminById(id: string): Promise<ProductResponseDto> {
+    const product = await this.productsRepository.findById(id);
+    if (!product) {
+      throw this.notFound();
+    }
+    return this.toResponseSingle(product);
+  }
+
+  /**
+   * Ch22 — Admin dashboard metrics (Product-scoped only, per spec). One
+   * efficient COUNT-aggregation query via the repository — never loads full
+   * product rows into memory to count client-side.
+   */
+  async getAdminMetrics(): Promise<AdminDashboardMetricsDto> {
+    return this.productsRepository.getAdminMetrics();
   }
 
   async findActiveById(id: string): Promise<ProductResponseDto> {

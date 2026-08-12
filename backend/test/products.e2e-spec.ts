@@ -345,6 +345,196 @@ describe('Products (e2e)', () => {
     });
   });
 
+  describe('Ch22 — GET /api/v1/products/admin, /admin/:id, /admin/metrics', () => {
+    it('ADMIN list includes an inactive product that the public list excludes', async () => {
+      const token = await getAdminToken();
+      const categoryId = await createCategory(token);
+      await request(server())
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          name: 'Còn hoạt động',
+          sku: nextSku(),
+          price: 1000,
+          categoryId,
+        });
+      const inactive = await request(server())
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          name: 'Ngừng hoạt động',
+          sku: nextSku(),
+          price: 1000,
+          categoryId,
+          isActive: false,
+        });
+
+      const publicRes = await request(server()).get('/api/v1/products');
+      expect(
+        (publicRes.body.items as { id: string }[]).some(
+          (p) => p.id === inactive.body.id,
+        ),
+      ).toBe(false);
+
+      const adminRes = await request(server())
+        .get('/api/v1/products/admin')
+        .set('Authorization', `Bearer ${token}`);
+      expect(adminRes.status).toBe(200);
+      expect(
+        (adminRes.body.items as { id: string }[]).some(
+          (p) => p.id === inactive.body.id,
+        ),
+      ).toBe(true);
+      expect(adminRes.body.items.length).toBe(2);
+    });
+
+    it('ADMIN detail returns an inactive product (public detail 404s on it)', async () => {
+      const token = await getAdminToken();
+      const categoryId = await createCategory(token);
+      const created = await request(server())
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          name: 'Ẩn admin',
+          sku: nextSku(),
+          price: 1000,
+          categoryId,
+          isActive: false,
+        });
+
+      const publicRes = await request(server()).get(
+        `/api/v1/products/${created.body.id}`,
+      );
+      expect(publicRes.status).toBe(404);
+
+      const adminRes = await request(server())
+        .get(`/api/v1/products/admin/${created.body.id}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(adminRes.status).toBe(200);
+      expect(adminRes.body.id).toBe(created.body.id);
+      expect(adminRes.body.isActive).toBe(false);
+    });
+
+    it('ADMIN detail 404s for a genuinely non-existent id', async () => {
+      const token = await getAdminToken();
+      const res = await request(server())
+        .get('/api/v1/products/admin/11111111-1111-1111-1111-111111111111')
+        .set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(404);
+    });
+
+    it('ADMIN detail 404s for a soft-deleted id', async () => {
+      const token = await getAdminToken();
+      const categoryId = await createCategory(token);
+      const created = await request(server())
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          name: 'Sẽ xóa admin',
+          sku: nextSku(),
+          price: 1000,
+          categoryId,
+        });
+      await request(server())
+        .delete(`/api/v1/products/${created.body.id}`)
+        .set('Authorization', `Bearer ${token}`);
+
+      const res = await request(server())
+        .get(`/api/v1/products/admin/${created.body.id}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(404);
+    });
+
+    it('ADMIN detail returns 400 (not 500) for a malformed id', async () => {
+      const token = await getAdminToken();
+      const res = await request(server())
+        .get('/api/v1/products/admin/not-a-uuid')
+        .set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(400);
+    });
+
+    it('metrics reflect real seeded active/inactive/featured counts', async () => {
+      const token = await getAdminToken();
+      const categoryId = await createCategory(token);
+      await request(server())
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: 'A1', sku: nextSku(), price: 1000, categoryId });
+      await request(server())
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          name: 'A2 featured',
+          sku: nextSku(),
+          price: 1000,
+          categoryId,
+          isFeatured: true,
+        });
+      await request(server())
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          name: 'B1 inactive',
+          sku: nextSku(),
+          price: 1000,
+          categoryId,
+          isActive: false,
+        });
+
+      const res = await request(server())
+        .get('/api/v1/products/admin/metrics')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        totalProducts: 3,
+        activeProducts: 2,
+        inactiveProducts: 1,
+        featuredProducts: 1,
+      });
+    });
+
+    it('metrics excludes soft-deleted products from totalProducts', async () => {
+      const token = await getAdminToken();
+      const categoryId = await createCategory(token);
+      const created = await request(server())
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: 'Sẽ xóa', sku: nextSku(), price: 1000, categoryId });
+      await request(server())
+        .delete(`/api/v1/products/${created.body.id}`)
+        .set('Authorization', `Bearer ${token}`);
+
+      const res = await request(server())
+        .get('/api/v1/products/admin/metrics')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.totalProducts).toBe(0);
+    });
+
+    it.each([
+      ['/api/v1/products/admin'],
+      ['/api/v1/products/admin/11111111-1111-1111-1111-111111111111'],
+      ['/api/v1/products/admin/metrics'],
+    ])('Guest is denied (401) on %s', async (path) => {
+      const res = await request(server()).get(path);
+      expect(res.status).toBe(401);
+    });
+
+    it.each([
+      ['/api/v1/products/admin'],
+      ['/api/v1/products/admin/11111111-1111-1111-1111-111111111111'],
+      ['/api/v1/products/admin/metrics'],
+    ])('CUSTOMER is denied (403) on %s', async (path) => {
+      const token = await getCustomerToken();
+      const res = await request(server())
+        .get(path)
+        .set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(403);
+    });
+  });
+
   describe('GET /api/v1/products (search & list)', () => {
     it('lists active products and excludes inactive ones', async () => {
       const token = await getAdminToken();

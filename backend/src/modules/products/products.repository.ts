@@ -181,6 +181,47 @@ export class ProductsRepository {
   }
 
   /**
+   * Ch22 — Admin dashboard aggregate counts, computed in ONE query via
+   * conditional `COUNT(*) FILTER (...)` aggregation rather than four
+   * separate round-trips or (far worse) loading full rows and counting in
+   * application code. `createQueryBuilder` already excludes soft-deleted
+   * rows by default (same as every other query in this repository), so
+   * `total` here is "non-deleted products", matching the public contract.
+   */
+  async getAdminMetrics(): Promise<{
+    totalProducts: number;
+    activeProducts: number;
+    inactiveProducts: number;
+    featuredProducts: number;
+  }> {
+    const raw = await this.repository
+      .createQueryBuilder('product')
+      .select('COUNT(*)', 'total')
+      .addSelect('COUNT(*) FILTER (WHERE product.is_active = true)', 'active')
+      .addSelect(
+        'COUNT(*) FILTER (WHERE product.is_active = false)',
+        'inactive',
+      )
+      .addSelect(
+        'COUNT(*) FILTER (WHERE product.is_featured = true)',
+        'featured',
+      )
+      .getRawOne<{
+        total: string;
+        active: string;
+        inactive: string;
+        featured: string;
+      }>();
+
+    return {
+      totalProducts: Number(raw?.total ?? 0),
+      activeProducts: Number(raw?.active ?? 0),
+      inactiveProducts: Number(raw?.inactive ?? 0),
+      featuredProducts: Number(raw?.featured ?? 0),
+    };
+  }
+
+  /**
    * Ch20-B205 — batch-loads translation rows for a set of products,
    * restricted to `locales` (typically [requestedLocale, fallbackLocale]).
    * One query regardless of how many product ids are passed in — mirrors

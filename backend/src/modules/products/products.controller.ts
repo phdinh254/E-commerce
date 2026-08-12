@@ -28,6 +28,7 @@ import { QueryProductDto } from './dto/query-product.dto';
 import { SuggestionQueryDto } from './dto/suggestion-query.dto';
 import { FeaturedQueryDto } from './dto/featured-query.dto';
 import {
+  AdminDashboardMetricsDto,
   FeaturedProductResponseDto,
   PaginatedProductResponseDto,
   ProductResponseDto,
@@ -69,6 +70,47 @@ export class ProductsController {
     @Query() query: FeaturedQueryDto,
   ): Promise<FeaturedProductResponseDto[]> {
     return this.productsService.findFeatured(query);
+  }
+
+  // Ch22 — admin routes MUST be registered before the public `GET :id`
+  // (and `admin/metrics` before `admin/:id`), otherwise NestJS's
+  // route-matching order would let `:id` swallow the literal `admin`
+  // segment first (mirrors how `suggestions`/`featured` are already
+  // ordered ahead of `:id` above).
+  @AdminOnly()
+  @Get('admin/metrics')
+  @ApiOperation({ summary: 'Số liệu tổng quan sản phẩm cho dashboard (ADMIN)' })
+  @ApiResponse({ status: 200, type: AdminDashboardMetricsDto })
+  adminMetrics(): Promise<AdminDashboardMetricsDto> {
+    return this.productsService.getAdminMetrics();
+  }
+
+  @AdminOnly()
+  @Get('admin')
+  @ApiOperation({
+    summary:
+      'Tìm kiếm / liệt kê TẤT CẢ sản phẩm kể cả ngừng hoạt động (ADMIN, phân trang)',
+  })
+  @ApiResponse({ status: 200, type: PaginatedProductResponseDto })
+  findAllAdmin(
+    @Query() query: QueryProductDto,
+  ): Promise<PaginatedProductResponseDto> {
+    return this.productsService.findAllAdmin(query);
+  }
+
+  @AdminOnly()
+  @Get('admin/:id')
+  @ApiOperation({
+    summary: 'Lấy chi tiết sản phẩm theo ID kể cả ngừng hoạt động (ADMIN)',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiResponse({ status: 200, type: ProductResponseDto })
+  @ApiResponse({ status: 400, description: 'ID không hợp lệ' })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy sản phẩm' })
+  findByIdAdmin(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ProductResponseDto> {
+    return this.productsService.findAdminById(id);
   }
 
   @Public()
