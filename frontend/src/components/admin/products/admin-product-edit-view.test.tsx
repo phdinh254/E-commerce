@@ -9,6 +9,13 @@ import { useAdminProductImages } from "@/lib/hooks/use-admin-product-images";
 import { useUploadAdminProductImages } from "@/lib/hooks/use-upload-admin-product-images";
 import { useUpdateAdminProductImage } from "@/lib/hooks/use-update-admin-product-image";
 import { useDeleteAdminProductImage } from "@/lib/hooks/use-delete-admin-product-image";
+import { useAdminProductOptions } from "@/lib/hooks/use-admin-product-options";
+import { useCreateAdminProductOption } from "@/lib/hooks/use-create-admin-product-option";
+import { useAddAdminOptionValue } from "@/lib/hooks/use-add-admin-option-value";
+import { useAdminProductVariants } from "@/lib/hooks/use-admin-product-variants";
+import { useCreateAdminProductVariant } from "@/lib/hooks/use-create-admin-product-variant";
+import { useUpdateAdminProductVariant } from "@/lib/hooks/use-update-admin-product-variant";
+import { useAdminVariantAuditLogs } from "@/lib/hooks/use-admin-variant-audit-logs";
 import { IntlTestProvider } from "@/test/intl-test-provider";
 import type { AdminProduct } from "@/lib/api/admin-products";
 
@@ -25,6 +32,16 @@ vi.mock("@/lib/hooks/use-admin-product-images", () => ({ useAdminProductImages: 
 vi.mock("@/lib/hooks/use-upload-admin-product-images", () => ({ useUploadAdminProductImages: vi.fn() }));
 vi.mock("@/lib/hooks/use-update-admin-product-image", () => ({ useUpdateAdminProductImage: vi.fn() }));
 vi.mock("@/lib/hooks/use-delete-admin-product-image", () => ({ useDeleteAdminProductImage: vi.fn() }));
+// ProductVariantsManager (rendered once a product has loaded) owns its own
+// option/variant hooks and tests — stubbed here for the same reason as the
+// image hooks above.
+vi.mock("@/lib/hooks/use-admin-product-options", () => ({ useAdminProductOptions: vi.fn() }));
+vi.mock("@/lib/hooks/use-create-admin-product-option", () => ({ useCreateAdminProductOption: vi.fn() }));
+vi.mock("@/lib/hooks/use-add-admin-option-value", () => ({ useAddAdminOptionValue: vi.fn() }));
+vi.mock("@/lib/hooks/use-admin-product-variants", () => ({ useAdminProductVariants: vi.fn() }));
+vi.mock("@/lib/hooks/use-create-admin-product-variant", () => ({ useCreateAdminProductVariant: vi.fn() }));
+vi.mock("@/lib/hooks/use-update-admin-product-variant", () => ({ useUpdateAdminProductVariant: vi.fn() }));
+vi.mock("@/lib/hooks/use-admin-variant-audit-logs", () => ({ useAdminVariantAuditLogs: vi.fn() }));
 
 const PRODUCT: AdminProduct = {
   id: "p1",
@@ -67,6 +84,29 @@ beforeEach(() => {
   vi.mocked(useUploadAdminProductImages).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
   vi.mocked(useUpdateAdminProductImage).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
   vi.mocked(useDeleteAdminProductImage).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
+  vi.mocked(useAdminProductOptions).mockReturnValue({
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    data: [],
+    refetch: vi.fn(),
+  } as never);
+  vi.mocked(useAdminProductVariants).mockReturnValue({
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    data: [],
+    refetch: vi.fn(),
+  } as never);
+  vi.mocked(useCreateAdminProductOption).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
+  vi.mocked(useAddAdminOptionValue).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
+  vi.mocked(useCreateAdminProductVariant).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
+  vi.mocked(useUpdateAdminProductVariant).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
+  vi.mocked(useAdminVariantAuditLogs).mockReturnValue({
+    isPending: false,
+    isError: false,
+    data: { items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 1 } },
+  } as never);
 });
 
 describe("AdminProductEditView", () => {

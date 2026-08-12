@@ -57,6 +57,21 @@ export const queryKeys = {
       // Product `name`/`description` are, so there is no vi/en variant of
       // this response to keep separate in the cache.
       images: (productId: string) => ["admin", "products", "images", productId] as const,
+      // Same locale-inclusion decision as `.detail`/`.list` above, opposite of
+      // `.images`: `AdminOption.name`/`AdminOptionValue.value` (and
+      // `AdminVariant.optionValues[].optionName`/`.value`) ARE resolved
+      // through the Ch20 i18n translation pipeline (see
+      // `ProductOptionResponseDto.resolvedLocale`), so vi/en must not share a
+      // cache entry.
+      options: (locale: string, productId: string) =>
+        ["admin", "products", "options", normalizeLocale(locale), productId] as const,
+      variants: (locale: string, productId: string) =>
+        ["admin", "products", "variants", normalizeLocale(locale), productId] as const,
+      // No locale, same reasoning as `.images`: `VariantAuditLogResponseDto`
+      // carries no i18n-resolved text (`reason` is plain admin-entered
+      // input, `changeType`/`actorUserId` are not translated).
+      variantAuditLogs: (productId: string, variantId: string, page: number) =>
+        ["admin", "products", "variant-audit-logs", productId, variantId, page] as const,
     },
   },
 };
