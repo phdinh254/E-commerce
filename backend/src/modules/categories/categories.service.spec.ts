@@ -76,6 +76,7 @@ describe('CategoriesService', () => {
       | 'findTranslationsByCategoryIds'
       | 'findTranslationsByCategoryId'
       | 'saveWithTranslations'
+      | 'findByIds'
     >
   >;
   let service: CategoriesService;
@@ -110,6 +111,7 @@ describe('CategoriesService', () => {
         (entity: CategoryEntity, _translations: CategoryTranslationUpsertInput[]) =>
           Promise.resolve(buildCategory(entity)),
       ),
+      findByIds: jest.fn().mockResolvedValue([]),
     };
     service = buildService();
     jest.spyOn(I18nContext, 'current').mockReturnValue(undefined);
@@ -494,6 +496,52 @@ describe('CategoriesService', () => {
       );
       expect(result.resolvedLocale).toBe('vi');
       expect(result.name).toBe('Điện thoại VI');
+    });
+  });
+
+  describe('findRefsForLocale (Ch20-B205 — Products embedding localized category refs)', () => {
+    it('returns an empty map without querying when given zero ids', async () => {
+      const result = await service.findRefsForLocale([], 'en');
+      expect(result.size).toBe(0);
+      expect(repository.findByIds).not.toHaveBeenCalled();
+    });
+
+    it('localizes each category name per the same fallback algorithm as a direct read', async () => {
+      repository.findByIds.mockResolvedValue([
+        buildCategory({ id: 'cat-1', name: 'Điện thoại' }),
+        buildCategory({ id: 'cat-2', name: 'Máy tính' }),
+      ]);
+      repository.findTranslationsByCategoryIds.mockResolvedValue([
+        buildTranslation({ categoryId: 'cat-1', locale: 'en', name: 'Phones' }),
+      ]);
+
+      const result = await service.findRefsForLocale(['cat-1', 'cat-2'], 'en');
+
+      expect(result.get('cat-1')).toEqual({
+        id: 'cat-1',
+        name: 'Phones',
+        slug: 'dien-thoai',
+      });
+      // cat-2 has no `en` translation row -> falls back to the base column.
+      expect(result.get('cat-2')).toEqual({
+        id: 'cat-2',
+        name: 'Máy tính',
+        slug: 'dien-thoai',
+      });
+    });
+
+    it('batch-loads in exactly one findByIds + one findTranslationsByCategoryIds call regardless of id count', async () => {
+      const ids = Array.from({ length: 10 }, (_, i) => `cat-${i}`);
+      repository.findByIds.mockResolvedValue(
+        ids.map((id) => buildCategory({ id })),
+      );
+
+      await service.findRefsForLocale(ids, 'en');
+
+      expect(repository.findByIds).toHaveBeenCalledTimes(1);
+      expect(repository.findTranslationsByCategoryIds).toHaveBeenCalledTimes(
+        1,
+      );
     });
   });
 });

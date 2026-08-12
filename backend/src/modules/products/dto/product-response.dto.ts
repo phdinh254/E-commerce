@@ -53,6 +53,20 @@ export class ProductResponseDto {
 
   @ApiProperty()
   updatedAt: Date;
+
+  /**
+   * Ch20-B205 — which locale name/shortDescription/description above
+   * actually came from after the read-path fallback algorithm ran
+   * (requested locale -> fallback locale -> base column). See
+   * CategoryResponseDto.resolvedLocale / ProductsService.resolveLocalizedFields
+   * for the identical algorithm applied here.
+   */
+  @ApiProperty({
+    example: 'vi',
+    description:
+      'Ngôn ngữ thực tế của name/shortDescription/description sau khi áp dụng fallback',
+  })
+  resolvedLocale: string;
 }
 
 export class PaginationMetaDto {
@@ -99,6 +113,10 @@ export class FeaturedProductResponseDto {
 
   @ApiPropertyOptional({ type: CategoryRefDto, nullable: true })
   category: CategoryRefDto | null;
+
+  /** See ProductResponseDto.resolvedLocale. */
+  @ApiProperty({ example: 'vi' })
+  resolvedLocale: string;
 }
 
 export class SuggestionResponseDto {

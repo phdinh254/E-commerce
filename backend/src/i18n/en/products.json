@@ -9,6 +9,7 @@
     "option_not_found": "Option not found for this product",
     "option_already_exists": "This option or value name already exists on this product",
     "attribute_not_found": "Attribute not found for this product",
-    "attribute_already_exists": "This attribute name already exists on this product"
+    "attribute_already_exists": "This attribute name already exists on this product",
+    "translation_name_required": "A name is required to create a translation for a new locale"
   }
 }

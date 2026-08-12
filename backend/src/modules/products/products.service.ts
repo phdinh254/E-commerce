@@ -1,13 +1,19 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { QueryFailedError } from 'typeorm';
 import { I18nContext, I18nService } from 'nestjs-i18n';
-import { ProductsRepository } from './products.repository';
+import {
+  ProductsRepository,
+  ProductTranslationUpsertInput,
+} from './products.repository';
 import { ProductEntity } from './entities/product.entity';
+import { ProductTranslationEntity } from './entities/product-translation.entity';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { QueryProductDto } from './dto/query-product.dto';
 import { SuggestionQueryDto } from './dto/suggestion-query.dto';
 import { FeaturedQueryDto } from './dto/featured-query.dto';
+import { ProductTranslationInputDto } from './dto/product-translation-input.dto';
 import {
   FeaturedProductResponseDto,
   PaginatedProductResponseDto,
@@ -16,6 +22,7 @@ import {
 import { slugify } from '../../common/utils/slug.util';
 import { CategoriesService } from '../categories/categories.service';
 import { ProductsCacheService } from './cache/products-cache.service';
+import { I18nConfig } from '../../config/configuration';
 import {
   translatableBadRequestException,
   translatableConflictException,
@@ -23,6 +30,13 @@ import {
 } from '../../common/exceptions/translatable-http-exceptions';
 
 const POSTGRES_UNIQUE_VIOLATION = '23505';
+const TRANSLATION_LOCALE_UNIQUE_CONSTRAINT =
+  'UQ_product_translations_product_id_locale';
+
+const DEFAULT_I18N_CONFIG: I18nConfig = {
+  fallbackLanguage: 'vi',
+  supportedLanguages: ['vi', 'en'],
+};
 
 /** Fields that, if changed, could change what a cached featured-list entry
  * displays — used to decide whether an update needs to bump the featured
@@ -37,12 +51,20 @@ const FEATURED_DISPLAY_FIELDS = [
 
 @Injectable()
 export class ProductsService {
+  /** Ch20-B205 — content-translation config (allowlist + fallback locale),
+   * read once at construction time, mirroring CategoriesService exactly. */
+  private readonly i18nConfig: I18nConfig;
+
   constructor(
     private readonly productsRepository: ProductsRepository,
     private readonly categoriesService: CategoriesService,
     private readonly productsCacheService: ProductsCacheService,
     private readonly i18n: I18nService,
-  ) {}
+    private readonly configService: ConfigService,
+  ) {
+    this.i18nConfig =
+      this.configService.get<I18nConfig>('i18n') ?? DEFAULT_I18N_CONFIG;
+  }
 
   /** See CategoriesService.translate() for why this resolves eagerly here
    * instead of relying solely on GlobalExceptionFilter. */
@@ -67,6 +89,12 @@ export class ProductsService {
       );
     }
 
+    this.validateTranslationsPayload(dto.translations);
+    // A brand-new product has zero existing translation rows, so every
+    // item in `translations` (if any) is necessarily a fresh insert -> all
+    // of them require `name`.
+    this.assertTranslationNamesPresent(dto.translations, new Set());
+
     const entity = this.productsRepository.create({
       categoryId: dto.categoryId,
       name,
@@ -81,7 +109,10 @@ export class ProductsService {
       featuredOrder: dto.featuredOrder ?? 0,
     });
 
-    const saved = await this.saveOrThrowOnDuplicate(entity);
+    const saved = await this.saveWithTranslationsOrThrow(
+      entity,
+      dto.translations,
+    );
 
     // Invalidation runs only after the write has committed — never before,
     // so a rolled-back/failed write can never invalidate a cache that still
@@ -91,7 +122,7 @@ export class ProductsService {
       await this.productsCacheService.invalidateFeatured();
     }
 
-    return this.toResponse(saved, category);
+    return this.toResponseSingle(saved);
   }
 
   async findAllActive(
@@ -109,6 +140,7 @@ export class ProductsService {
       );
     }
 
+    const requestedLocale = this.normalizeLocale(I18nContext.current()?.lang);
     const cacheKey = await this.productsCacheService.buildSearchKey({
       search: query.search,
       page: query.page,
@@ -118,6 +150,7 @@ export class ProductsService {
       sortOrder: query.sortOrder,
       minPrice: query.minPrice,
       maxPrice: query.maxPrice,
+      locale: requestedLocale,
     });
     const cached = await this.productsCacheService.getSearch(cacheKey);
     if (cached) {
@@ -156,7 +189,7 @@ export class ProductsService {
     if (!product || !product.isActive) {
       throw this.notFound();
     }
-    return this.toResponseWithCategoryLookup(product);
+    return this.toResponseSingle(product);
   }
 
   async findActiveBySlug(slug: string): Promise<ProductResponseDto> {
@@ -164,7 +197,7 @@ export class ProductsService {
     if (!product || !product.isActive) {
       throw this.notFound();
     }
-    return this.toResponseWithCategoryLookup(product);
+    return this.toResponseSingle(product);
   }
 
   async suggest(query: SuggestionQueryDto): Promise<string[]> {
@@ -178,8 +211,10 @@ export class ProductsService {
   async findFeatured(
     query: FeaturedQueryDto,
   ): Promise<FeaturedProductResponseDto[]> {
+    const requestedLocale = this.normalizeLocale(I18nContext.current()?.lang);
     const cacheKey = await this.productsCacheService.buildFeaturedKey(
       query.limit,
+      requestedLocale,
     );
     const cached = await this.productsCacheService.getFeatured(cacheKey);
     if (cached) {
@@ -196,6 +231,7 @@ export class ProductsService {
       thumbnailUrl: item.thumbnailUrl,
       shortDescription: item.shortDescription,
       category: item.category,
+      resolvedLocale: item.resolvedLocale,
     }));
 
     await this.productsCacheService.setFeatured(cacheKey, result);
@@ -237,9 +273,8 @@ export class ProductsService {
     if (dto.featuredOrder !== undefined) {
       product.featuredOrder = dto.featuredOrder;
     }
-    let category: { id: string; name: string; slug: string } | null = null;
     if (dto.categoryId !== undefined) {
-      category = await this.categoriesService.findRef(dto.categoryId);
+      const category = await this.categoriesService.findRef(dto.categoryId);
       if (!category) {
         throw translatableBadRequestException(
           'CATEGORY_NOT_FOUND',
@@ -250,13 +285,28 @@ export class ProductsService {
       product.categoryId = dto.categoryId;
     }
 
-    const saved = await this.saveOrThrowOnDuplicate(product);
+    this.validateTranslationsPayload(dto.translations);
+    if (dto.translations && dto.translations.length > 0) {
+      // PATCH/merge semantics: a locale not mentioned in the payload is
+      // left untouched. Need to know which of the payload's locales
+      // already have a row, to require `name` only for the ones that
+      // would be a fresh insert.
+      const existing =
+        await this.productsRepository.findTranslationsByProductId(id);
+      const existingLocales = new Set(existing.map((t) => t.locale));
+      this.assertTranslationNamesPresent(dto.translations, existingLocales);
+    }
+
+    const saved = await this.saveWithTranslationsOrThrow(
+      product,
+      dto.translations,
+    );
 
     // Runs only after the write has committed (see create()).
     await this.productsCacheService.invalidateSearch();
-    const featuredDisplayChanged = FEATURED_DISPLAY_FIELDS.some(
-      (field) => dto[field] !== undefined,
-    );
+    const featuredDisplayChanged =
+      FEATURED_DISPLAY_FIELDS.some((field) => dto[field] !== undefined) ||
+      (dto.translations !== undefined && dto.translations.length > 0);
     if (
       wasFeatured !== saved.isFeatured ||
       (saved.isFeatured && featuredDisplayChanged)
@@ -264,9 +314,7 @@ export class ProductsService {
       await this.productsCacheService.invalidateFeatured();
     }
 
-    return category
-      ? this.toResponse(saved, category)
-      : this.toResponseWithCategoryLookup(saved);
+    return this.toResponseSingle(saved);
   }
 
   async remove(id: string): Promise<void> {
@@ -327,12 +375,97 @@ export class ProductsService {
     }
   }
 
-  private async saveOrThrowOnDuplicate(
+  /**
+   * Ch20-B205 — validates the client-supplied `translations` array (locale
+   * allowlist + no repeated locale within the same payload). Mirrors
+   * CategoriesService.validateTranslationsPayload exactly, reusing the same
+   * generic `validation.unsupported_locale` / `validation.duplicate_locale`
+   * i18n keys (no Product-specific copy needed — the message is generic).
+   */
+  private validateTranslationsPayload(
+    translations: ProductTranslationInputDto[] | undefined,
+  ): void {
+    if (!translations || translations.length === 0) return;
+
+    const seenLocales = new Set<string>();
+    for (const item of translations) {
+      const locale = item.locale.toLowerCase();
+
+      if (!this.i18nConfig.supportedLanguages.includes(locale)) {
+        throw translatableBadRequestException(
+          'TRANSLATION_LOCALE_UNSUPPORTED',
+          'validation.unsupported_locale',
+          this.translate('validation.unsupported_locale'),
+          { locale },
+        );
+      }
+
+      if (seenLocales.has(locale)) {
+        // 409 (not 400) so it maps to the SAME status/code as the DB-level
+        // race-condition duplicate caught in saveWithTranslationsOrThrow.
+        throw translatableConflictException(
+          'TRANSLATION_LOCALE_DUPLICATE',
+          'validation.duplicate_locale',
+          this.translate('validation.duplicate_locale'),
+          { locale },
+        );
+      }
+      seenLocales.add(locale);
+    }
+  }
+
+  /**
+   * `name` is NOT NULL on product_translations, so it's required whenever
+   * an item in `translations` would create a brand-new (productId, locale)
+   * row. `existingLocales` is the set of locales that already have a row
+   * for this product (empty for `create`, since every row is new there).
+   */
+  private assertTranslationNamesPresent(
+    translations: ProductTranslationInputDto[] | undefined,
+    existingLocales: Set<string>,
+  ): void {
+    if (!translations) return;
+    for (const item of translations) {
+      const locale = item.locale.toLowerCase();
+      const isNewRow = !existingLocales.has(locale);
+      const hasName = item.name !== undefined && item.name.trim() !== '';
+      if (isNewRow && !hasName) {
+        throw translatableBadRequestException(
+          'TRANSLATION_NAME_REQUIRED',
+          'products.errors.translation_name_required',
+          this.translate('products.errors.translation_name_required'),
+          { locale },
+        );
+      }
+    }
+  }
+
+  private async saveWithTranslationsOrThrow(
     entity: ProductEntity,
+    translations: ProductTranslationInputDto[] | undefined,
   ): Promise<ProductEntity> {
+    const upserts: ProductTranslationUpsertInput[] = (translations ?? []).map(
+      (t) => ({
+        locale: t.locale.toLowerCase(),
+        name: t.name,
+        shortDescription: t.shortDescription,
+        description: t.description,
+      }),
+    );
+
     try {
-      return await this.productsRepository.save(entity);
+      return await this.productsRepository.saveWithTranslations(
+        entity,
+        upserts,
+      );
     } catch (error) {
+      if (this.isUniqueViolationOn(error, TRANSLATION_LOCALE_UNIQUE_CONSTRAINT)) {
+        throw translatableConflictException(
+          'TRANSLATION_LOCALE_DUPLICATE',
+          'validation.duplicate_locale',
+          this.translate('validation.duplicate_locale'),
+        );
+      }
       if (this.isUniqueViolation(error)) {
         throw translatableConflictException(
           'PRODUCT_SLUG_OR_SKU_ALREADY_EXISTS',
@@ -351,47 +484,149 @@ export class ProductsService {
     );
   }
 
-  private async toResponseWithCategoryLookup(
-    product: ProductEntity,
-  ): Promise<ProductResponseDto> {
-    const category = await this.categoriesService.findRef(product.categoryId);
-    return this.toResponse(product, category);
+  private isUniqueViolationOn(error: unknown, constraint: string): boolean {
+    return (
+      this.isUniqueViolation(error) &&
+      (error as unknown as { constraint?: string }).constraint === constraint
+    );
   }
 
+  /**
+   * Ch20-B205 read-path fallback algorithm — identical shape to
+   * CategoriesService.resolveLocalizedFields, extended to Product's three
+   * localized fields (name/shortDescription/description), always resolved
+   * atomically from the same source row:
+   *   1. translation row for the REQUESTED locale, if it exists and its
+   *      `name` is non-blank -> use it.
+   *   2. else translation row for the FALLBACK locale, if it exists and
+   *      non-blank -> use it.
+   *   3. else the base ProductEntity columns (legacy rows that predate
+   *      translations, or the ultimate safety net) — treated as fallback-
+   *      locale content, per this module's write policy (see
+   *      saveWithTranslationsOrThrow / create()/update() docblocks).
+   */
+  private resolveLocalizedFields(
+    product: ProductEntity,
+    translationsByLocale: Map<string, ProductTranslationEntity>,
+    requestedLocale: string,
+    fallbackLocale: string,
+  ): {
+    name: string;
+    shortDescription: string | null;
+    description: string | null;
+    resolvedLocale: string;
+  } {
+    const requested = translationsByLocale.get(requestedLocale);
+    if (requested && requested.name.trim() !== '') {
+      return {
+        name: requested.name,
+        shortDescription: requested.shortDescription,
+        description: requested.description,
+        resolvedLocale: requestedLocale,
+      };
+    }
+
+    const fallback = translationsByLocale.get(fallbackLocale);
+    if (fallback && fallback.name.trim() !== '') {
+      return {
+        name: fallback.name,
+        shortDescription: fallback.shortDescription,
+        description: fallback.description,
+        resolvedLocale: fallbackLocale,
+      };
+    }
+
+    return {
+      name: product.name,
+      shortDescription: product.shortDescription,
+      description: product.description,
+      resolvedLocale: fallbackLocale,
+    };
+  }
+
+  /** Mirrors CategoriesService.normalizeLocale exactly — see that
+   * method's docblock for the full rationale. */
+  private normalizeLocale(rawLocale: string | undefined): string {
+    const supported = this.i18nConfig.supportedLanguages;
+    if (rawLocale) {
+      const lower = rawLocale.toLowerCase();
+      if (supported.includes(lower)) return lower;
+      const base = lower.split('-')[0];
+      if (supported.includes(base)) return base;
+    }
+    return this.i18nConfig.fallbackLanguage;
+  }
+
+  /**
+   * Batch-localizes a list of products in O(1) queries regardless of N:
+   * one `findTranslationsByProductIds` call for product content, plus one
+   * `CategoriesService.findRefsForLocale` call for the embedded category
+   * ref's name (itself O(1) internally) — never a per-row lookup loop.
+   * Used by every read path (list/search, detail-by-id, detail-by-slug,
+   * featured) so they all share the same fallback logic and the same
+   * batching shape as CategoriesService.toResponseList.
+   */
   private async toResponseList(
     products: ProductEntity[],
   ): Promise<ProductResponseDto[]> {
+    if (products.length === 0) return [];
+
+    const requestedLocale = this.normalizeLocale(I18nContext.current()?.lang);
+    const fallbackLocale = this.i18nConfig.fallbackLanguage;
+    const locales = Array.from(new Set([requestedLocale, fallbackLocale]));
+    const ids = products.map((p) => p.id);
     const uniqueCategoryIds = [...new Set(products.map((p) => p.categoryId))];
-    const categoryEntries = await Promise.all(
-      uniqueCategoryIds.map(
-        async (id) => [id, await this.categoriesService.findRef(id)] as const,
+
+    const [translations, categoryMap] = await Promise.all([
+      this.productsRepository.findTranslationsByProductIds(ids, locales),
+      this.categoriesService.findRefsForLocale(
+        uniqueCategoryIds,
+        requestedLocale,
       ),
-    );
-    const categoryMap = new Map(categoryEntries);
-    return products.map((product) =>
-      this.toResponse(product, categoryMap.get(product.categoryId) ?? null),
-    );
+    ]);
+
+    const byProductId = new Map<
+      string,
+      Map<string, ProductTranslationEntity>
+    >();
+    for (const t of translations) {
+      if (!byProductId.has(t.productId)) {
+        byProductId.set(t.productId, new Map());
+      }
+      byProductId.get(t.productId)!.set(t.locale, t);
+    }
+
+    return products.map((product) => {
+      const localized = this.resolveLocalizedFields(
+        product,
+        byProductId.get(product.id) ?? new Map(),
+        requestedLocale,
+        fallbackLocale,
+      );
+      return {
+        id: product.id,
+        name: localized.name,
+        slug: product.slug,
+        sku: product.sku,
+        shortDescription: localized.shortDescription,
+        description: localized.description,
+        price: product.price,
+        thumbnailUrl: product.thumbnailUrl,
+        isActive: product.isActive,
+        isFeatured: product.isFeatured,
+        featuredOrder: product.featuredOrder,
+        category: categoryMap.get(product.categoryId) ?? null,
+        createdAt: product.createdAt,
+        updatedAt: product.updatedAt,
+        resolvedLocale: localized.resolvedLocale,
+      };
+    });
   }
 
-  private toResponse(
+  private async toResponseSingle(
     product: ProductEntity,
-    category: { id: string; name: string; slug: string } | null,
-  ): ProductResponseDto {
-    return {
-      id: product.id,
-      name: product.name,
-      slug: product.slug,
-      sku: product.sku,
-      shortDescription: product.shortDescription,
-      description: product.description,
-      price: product.price,
-      thumbnailUrl: product.thumbnailUrl,
-      isActive: product.isActive,
-      isFeatured: product.isFeatured,
-      featuredOrder: product.featuredOrder,
-      category,
-      createdAt: product.createdAt,
-      updatedAt: product.updatedAt,
-    };
+  ): Promise<ProductResponseDto> {
+    const [response] = await this.toResponseList([product]);
+    return response;
   }
 }

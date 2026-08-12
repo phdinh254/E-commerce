@@ -29,6 +29,12 @@ export interface SearchCacheKeyParams {
   sortOrder: 'ASC' | 'DESC';
   minPrice?: number;
   maxPrice?: number;
+  /** Ch20-B205 — normalized (allowlist-checked) request locale, e.g. 'vi' /
+   * 'en'. NEVER the raw Accept-Language value — see
+   * ProductsService.normalizeLocale. Required so a `vi` request can never
+   * be served an `en`-cached payload or vice versa (cached payloads now
+   * contain locale-resolved content, not always-base-column text). */
+  locale: string;
 }
 
 /**
@@ -79,14 +85,17 @@ export class ProductsCacheService {
       minPrice: params.minPrice ?? '',
       maxPrice: params.maxPrice ?? '',
     });
-    return `${PRODUCT_SEARCH_CACHE_PREFIX}${generation}:${digest}`;
+    // Ch20-B205 — normalized locale is its own key segment (not just folded
+    // into the hash) so cache entries stay locale-isolated and the key
+    // remains human-debuggable (`redis-cli KEYS 'product:search:*:en:*'`).
+    return `${PRODUCT_SEARCH_CACHE_PREFIX}${generation}:${params.locale}:${digest}`;
   }
 
-  async buildFeaturedKey(limit: number): Promise<string> {
+  async buildFeaturedKey(limit: number, locale: string): Promise<string> {
     const generation = await this.currentGeneration(
       PRODUCT_FEATURED_GENERATION_KEY,
     );
-    return `${PRODUCT_FEATURED_CACHE_PREFIX}${generation}:limit=${limit}`;
+    return `${PRODUCT_FEATURED_CACHE_PREFIX}${generation}:${locale}:limit=${limit}`;
   }
 
   async getSearch(key: string): Promise<PaginatedProductResponseDto | null> {

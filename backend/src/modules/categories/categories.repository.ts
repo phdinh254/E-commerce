@@ -68,6 +68,17 @@ export class CategoriesRepository {
     return this.repository.findOne({ where: { slug } });
   }
 
+  /**
+   * Ch20-B205 — batch lookup by id, used by CategoriesService.findRefsForLocale
+   * (Products' O(1) category-ref localization, one query regardless of the
+   * number of distinct categories referenced by a page of products).
+   * Excludes soft-deleted rows (default scope), matches findById's behavior.
+   */
+  findByIds(ids: string[]): Promise<CategoryEntity[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.repository.find({ where: { id: In(ids) } });
+  }
+
   countChildren(parentId: string): Promise<number> {
     return this.repository.count({ where: { parentId } });
   }

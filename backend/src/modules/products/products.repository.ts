@@ -1,9 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { ProductEntity } from './entities/product.entity';
+import { ProductTranslationEntity } from './entities/product-translation.entity';
 import { ProductSortField } from './dto/query-product.dto';
 import { escapeLikePattern } from '../../common/utils/like-pattern.util';
+
+/** One `translations` payload item after DTO validation, before the
+ * repository decides whether it's a create-or-update per locale. Mirrors
+ * CategoryTranslationUpsertInput. */
+export interface ProductTranslationUpsertInput {
+  locale: string;
+  name?: string;
+  shortDescription?: string | null;
+  description?: string | null;
+}
 
 export interface ProductListFilters {
   page: number;
@@ -17,6 +28,23 @@ export interface ProductListFilters {
   maxPrice?: number;
 }
 
+/**
+ * Ch20-B205 decision: matches Ch20-B204's Category precedent exactly —
+ * `sortBy=name` sorts by the BASE `product.name` column, and `search`
+ * ILIKE-matches the BASE `product.name`/`product.short_description`
+ * columns (sku search was already locale-independent and unaffected).
+ * NOT sorting/searching against the localized (per-locale requested)
+ * content. Rationale, identical to CategoriesRepository's: avoids a
+ * join/CASE against product_translations on every paginated list/search
+ * call, for a field whose value only rarely diverges from the base column
+ * (base column == vi content by this module's write policy — see
+ * ProductsService.saveWithTranslationsOrThrow). Only the *response* fields
+ * (name/shortDescription/description) are localized after the query runs;
+ * which rows match/how they're ordered is unchanged from pre-i18n
+ * behavior. Covered by test/products-i18n.e2e-spec.ts's search/sort
+ * assertions, which assert base-column matching/ordering regardless of
+ * Accept-Language.
+ */
 const SORT_COLUMN_MAP: Partial<Record<ProductSortField, string>> = {
   name: 'product.name',
   price: 'product.price',
@@ -28,6 +56,8 @@ export class ProductsRepository {
   constructor(
     @InjectRepository(ProductEntity)
     private readonly repository: Repository<ProductEntity>,
+    @InjectRepository(ProductTranslationEntity)
+    private readonly translationRepository: Repository<ProductTranslationEntity>,
   ) {}
 
   create(data: Partial<ProductEntity>): ProductEntity {
@@ -148,5 +178,92 @@ export class ProductsRepository {
 
   async softDelete(id: string): Promise<void> {
     await this.repository.softDelete(id);
+  }
+
+  /**
+   * Ch20-B205 — batch-loads translation rows for a set of products,
+   * restricted to `locales` (typically [requestedLocale, fallbackLocale]).
+   * One query regardless of how many product ids are passed in — mirrors
+   * CategoriesRepository.findTranslationsByCategoryIds exactly. Caller
+   * (ProductsService.toResponseList) must not call this per-row in a loop.
+   */
+  findTranslationsByProductIds(
+    productIds: string[],
+    locales: string[],
+  ): Promise<ProductTranslationEntity[]> {
+    if (productIds.length === 0 || locales.length === 0) {
+      return Promise.resolve([]);
+    }
+    return this.translationRepository.find({
+      where: { productId: In(productIds), locale: In(locales) },
+    });
+  }
+
+  /** All translation rows for a single product — used by the write path to
+   * decide, per requested locale, whether it's a create or a merge/update. */
+  findTranslationsByProductId(
+    productId: string,
+  ): Promise<ProductTranslationEntity[]> {
+    return this.translationRepository.find({ where: { productId } });
+  }
+
+  /**
+   * Ch20-B205 — saves the Product base row and upserts (merge/patch
+   * semantics — a locale not present in `translations` is left untouched)
+   * its translation rows in ONE transaction: if any translation write
+   * fails (e.g. the 23505 unique-violation race on (product_id, locale)),
+   * the whole thing — including the base-column change — rolls back.
+   * Mirrors CategoriesRepository.saveWithTranslations exactly.
+   *
+   * `translations[].name` MUST be present when the (productId, locale)
+   * pair does not exist yet (name is NOT NULL on the table) — the caller
+   * (ProductsService.assertTranslationNamesPresent) validates this ahead
+   * of time; this method still guards against it defensively.
+   */
+  async saveWithTranslations(
+    product: ProductEntity,
+    translations: ProductTranslationUpsertInput[],
+  ): Promise<ProductEntity> {
+    return this.repository.manager.transaction(async (manager) => {
+      const productRepo = manager.getRepository(ProductEntity);
+      const translationRepo = manager.getRepository(ProductTranslationEntity);
+
+      const saved = await productRepo.save(product);
+
+      for (const item of translations) {
+        const locale = item.locale.toLowerCase();
+        const existing = await translationRepo.findOne({
+          where: { productId: saved.id, locale },
+        });
+
+        if (existing) {
+          if (item.name !== undefined) existing.name = item.name;
+          if (item.shortDescription !== undefined) {
+            existing.shortDescription = item.shortDescription;
+          }
+          if (item.description !== undefined) {
+            existing.description = item.description;
+          }
+          await translationRepo.save(existing);
+        } else {
+          if (!item.name || !item.name.trim()) {
+            throw new Error(
+              `Cannot create product_translations row for locale "${locale}" without a name`,
+            );
+          }
+          await translationRepo.save(
+            translationRepo.create({
+              productId: saved.id,
+              locale,
+              name: item.name,
+              shortDescription: item.shortDescription ?? null,
+              description: item.description ?? null,
+            }),
+          );
+        }
+      }
+
+      return saved;
+    });
   }
 }

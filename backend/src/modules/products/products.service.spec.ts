@@ -3,11 +3,16 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { QueryFailedError } from 'typeorm';
-import { I18nService } from 'nestjs-i18n';
+import { I18nContext, I18nService } from 'nestjs-i18n';
 import { ProductsService } from './products.service';
-import { ProductsRepository } from './products.repository';
+import {
+  ProductsRepository,
+  ProductTranslationUpsertInput,
+} from './products.repository';
 import { ProductEntity } from './entities/product.entity';
+import { ProductTranslationEntity } from './entities/product-translation.entity';
 import { CategoriesService } from '../categories/categories.service';
 import { ProductsCacheService } from './cache/products-cache.service';
 
@@ -29,13 +34,34 @@ function buildProduct(overrides: Partial<ProductEntity> = {}): ProductEntity {
     createdAt: new Date(),
     updatedAt: new Date(),
     deletedAt: null,
+    translations: [],
     ...overrides,
   };
 }
 
-function buildUniqueViolation(): QueryFailedError {
+function buildTranslation(
+  overrides: Partial<ProductTranslationEntity> = {},
+): ProductTranslationEntity {
+  return {
+    id: 'tr-1',
+    productId: 'prod-1',
+    product: undefined as unknown as ProductEntity,
+    locale: 'en',
+    name: 'Men basic t-shirt',
+    shortDescription: null,
+    description: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  };
+}
+
+function buildUniqueViolation(constraint?: string): QueryFailedError {
   const error = new QueryFailedError('INSERT', [], new Error('duplicate'));
   (error as unknown as { code: string }).code = '23505';
+  if (constraint) {
+    (error as unknown as { constraint: string }).constraint = constraint;
+  }
   return error;
 }
 
@@ -53,9 +79,14 @@ describe('ProductsService', () => {
       | 'findFeatured'
       | 'findSuggestionNames'
       | 'softDelete'
+      | 'findTranslationsByProductIds'
+      | 'findTranslationsByProductId'
+      | 'saveWithTranslations'
     >
   >;
-  let categoriesService: jest.Mocked<Pick<CategoriesService, 'findRef'>>;
+  let categoriesService: jest.Mocked<
+    Pick<CategoriesService, 'findRef' | 'findRefsForLocale'>
+  >;
   let cacheService: jest.Mocked<
     Pick<
       ProductsCacheService,
@@ -71,6 +102,22 @@ describe('ProductsService', () => {
   >;
   let service: ProductsService;
 
+  function buildService(
+    supportedLanguages: string[] = ['vi', 'en'],
+    fallbackLanguage = 'vi',
+  ): ProductsService {
+    const configService = {
+      get: jest.fn(() => ({ fallbackLanguage, supportedLanguages })),
+    } as unknown as ConfigService;
+    return new ProductsService(
+      repository as unknown as ProductsRepository,
+      categoriesService as unknown as CategoriesService,
+      cacheService as unknown as ProductsCacheService,
+      { translate: jest.fn((key: string) => key) } as unknown as I18nService,
+      configService,
+    );
+  }
+
   beforeEach(() => {
     repository = {
       create: jest.fn((data) => data as ProductEntity),
@@ -81,8 +128,19 @@ describe('ProductsService', () => {
       findFeatured: jest.fn(),
       findSuggestionNames: jest.fn(),
       softDelete: jest.fn(),
+      findTranslationsByProductIds: jest.fn().mockResolvedValue([]),
+      findTranslationsByProductId: jest.fn().mockResolvedValue([]),
+      saveWithTranslations: jest.fn(
+        (entity: ProductEntity, _translations: ProductTranslationUpsertInput[]) =>
+          Promise.resolve(buildProduct(entity)),
+      ),
     };
-    categoriesService = { findRef: jest.fn() };
+    categoriesService = {
+      findRef: jest.fn(),
+      findRefsForLocale: jest
+        .fn()
+        .mockResolvedValue(new Map([['cat-1', CATEGORY_REF]])),
+    };
     cacheService = {
       buildSearchKey: jest.fn().mockResolvedValue('search-key'),
       getSearch: jest.fn().mockResolvedValue(null),
@@ -93,27 +151,24 @@ describe('ProductsService', () => {
       invalidateSearch: jest.fn().mockResolvedValue(undefined),
       invalidateFeatured: jest.fn().mockResolvedValue(undefined),
     };
-    service = new ProductsService(
-      repository as unknown as ProductsRepository,
-      categoriesService as unknown as CategoriesService,
-      cacheService as unknown as ProductsCacheService,
-      { translate: jest.fn((key: string) => key) } as unknown as I18nService,
-    );
+    service = buildService();
+    jest.spyOn(I18nContext, 'current').mockReturnValue(undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   describe('create', () => {
     it('trims name and generates slug from it when slug is omitted', async () => {
       categoriesService.findRef.mockResolvedValue(CATEGORY_REF);
-      repository.save.mockImplementation((entity) =>
-        Promise.resolve(buildProduct(entity)),
-      );
 
       const result = await service.create({
         name: '  Áo thun nam  ',
         sku: 'ATN-001',
         price: 100000,
         categoryId: 'cat-1',
-      });
+      } as never);
 
       expect(result.name).toBe('Áo thun nam');
       expect(result.slug).toBe('ao-thun-nam');
@@ -129,9 +184,9 @@ describe('ProductsService', () => {
           sku: 'SKU-1',
           price: 1000,
           categoryId: 'missing-cat',
-        }),
+        } as never),
       ).rejects.toThrow(BadRequestException);
-      expect(repository.save).not.toHaveBeenCalled();
+      expect(repository.saveWithTranslations).not.toHaveBeenCalled();
     });
 
     it('rejects when name produces an empty slug and none was supplied', async () => {
@@ -142,13 +197,15 @@ describe('ProductsService', () => {
           sku: 'SKU-1',
           price: 1000,
           categoryId: 'cat-1',
-        }),
+        } as never),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('converts a unique-slug/sku database violation into 409 Conflict', async () => {
       categoriesService.findRef.mockResolvedValue(CATEGORY_REF);
-      repository.save.mockRejectedValue(buildUniqueViolation());
+      repository.saveWithTranslations.mockRejectedValue(
+        buildUniqueViolation('UQ_products_slug_lower'),
+      );
 
       await expect(
         service.create({
@@ -156,15 +213,101 @@ describe('ProductsService', () => {
           sku: 'SKU-DUP',
           price: 1000,
           categoryId: 'cat-1',
-        }),
+        } as never),
       ).rejects.toThrow(ConflictException);
+    });
+
+    it('rejects a translations item with a duplicate locale (409)', async () => {
+      categoriesService.findRef.mockResolvedValue(CATEGORY_REF);
+      await expect(
+        service.create({
+          name: 'Áo',
+          sku: 'SKU-1',
+          price: 1000,
+          categoryId: 'cat-1',
+          translations: [
+            { locale: 'en', name: 'A' },
+            { locale: 'en', name: 'B' },
+          ],
+        } as never),
+      ).rejects.toThrow(ConflictException);
+      expect(repository.saveWithTranslations).not.toHaveBeenCalled();
+    });
+
+    it('rejects a translations item with an unsupported locale (400)', async () => {
+      categoriesService.findRef.mockResolvedValue(CATEGORY_REF);
+      await expect(
+        service.create({
+          name: 'Áo',
+          sku: 'SKU-1',
+          price: 1000,
+          categoryId: 'cat-1',
+          translations: [{ locale: 'fr', name: 'T-shirt' }],
+        } as never),
+      ).rejects.toThrow(BadRequestException);
+      expect(repository.saveWithTranslations).not.toHaveBeenCalled();
+    });
+
+    it('rejects a new-locale translation item with no name (400)', async () => {
+      categoriesService.findRef.mockResolvedValue(CATEGORY_REF);
+      await expect(
+        service.create({
+          name: 'Áo',
+          sku: 'SKU-1',
+          price: 1000,
+          categoryId: 'cat-1',
+          translations: [{ locale: 'en', description: 'only desc' }],
+        } as never),
+      ).rejects.toThrow(BadRequestException);
+      expect(repository.saveWithTranslations).not.toHaveBeenCalled();
+    });
+
+    it('a database-level duplicate-locale race maps to the same 409 TRANSLATION_LOCALE_DUPLICATE contract', async () => {
+      categoriesService.findRef.mockResolvedValue(CATEGORY_REF);
+      repository.saveWithTranslations.mockRejectedValue(
+        buildUniqueViolation('UQ_product_translations_product_id_locale'),
+      );
+
+      await expect(
+        service.create({
+          name: 'Áo',
+          sku: 'SKU-1',
+          price: 1000,
+          categoryId: 'cat-1',
+          translations: [{ locale: 'en', name: 'T-shirt' }],
+        } as never),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: expect.objectContaining({
+          code: 'TRANSLATION_LOCALE_DUPLICATE',
+        }),
+      });
+    });
+
+    it('never lets the translations array set sku/price/categoryId/isFeatured (mass-assignment protection at the service level)', async () => {
+      categoriesService.findRef.mockResolvedValue(CATEGORY_REF);
+      repository.saveWithTranslations.mockImplementation(
+        (entity: ProductEntity) => Promise.resolve(buildProduct(entity)),
+      );
+
+      await service.create({
+        name: 'Áo',
+        sku: 'SKU-1',
+        price: 1000,
+        categoryId: 'cat-1',
+        translations: [{ locale: 'en', name: 'T-shirt' }],
+      } as never);
+
+      const [savedEntity] = repository.saveWithTranslations.mock.calls[0];
+      expect(savedEntity.sku).toBe('SKU-1');
+      expect(savedEntity.price).toBe(1000);
+      expect(savedEntity.categoryId).toBe('cat-1');
     });
   });
 
   describe('findActiveById', () => {
     it('returns the product with its category when active', async () => {
       repository.findById.mockResolvedValue(buildProduct());
-      categoriesService.findRef.mockResolvedValue(CATEGORY_REF);
 
       const result = await service.findActiveById('prod-1');
       expect(result.id).toBe('prod-1');
@@ -189,12 +332,10 @@ describe('ProductsService', () => {
   describe('update', () => {
     it('does not change the slug when only name is updated', async () => {
       repository.findById.mockResolvedValue(buildProduct());
-      repository.save.mockImplementation((entity) => Promise.resolve(entity));
-      categoriesService.findRef.mockResolvedValue(CATEGORY_REF);
 
       const result = await service.update('prod-1', {
         name: 'Áo thun nam mới',
-      });
+      } as never);
 
       expect(result.name).toBe('Áo thun nam mới');
       expect(result.slug).toBe('ao-thun-nam');
@@ -202,7 +343,7 @@ describe('ProductsService', () => {
 
     it('throws 404 when updating a non-existent product', async () => {
       repository.findById.mockResolvedValue(null);
-      await expect(service.update('missing', { name: 'X' })).rejects.toThrow(
+      await expect(service.update('missing', { name: 'X' } as never)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -212,17 +353,69 @@ describe('ProductsService', () => {
       categoriesService.findRef.mockResolvedValue(null);
 
       await expect(
-        service.update('prod-1', { categoryId: 'missing-cat' }),
+        service.update('prod-1', { categoryId: 'missing-cat' } as never),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('converts a unique-slug/sku database violation into 409 Conflict', async () => {
       repository.findById.mockResolvedValue(buildProduct());
-      repository.save.mockRejectedValue(buildUniqueViolation());
+      repository.saveWithTranslations.mockRejectedValue(
+        buildUniqueViolation('UQ_products_slug_lower'),
+      );
 
       await expect(
-        service.update('prod-1', { slug: 'trung-slug' }),
+        service.update('prod-1', { slug: 'trung-slug' } as never),
       ).rejects.toThrow(ConflictException);
+    });
+
+    it('allows patching only shortDescription for an already-existing translation locale (no name required)', async () => {
+      repository.findById.mockResolvedValue(buildProduct());
+      repository.findTranslationsByProductId.mockResolvedValue([
+        buildTranslation({ locale: 'en', name: 'T-shirt' }),
+      ]);
+
+      await service.update('prod-1', {
+        translations: [{ locale: 'en', shortDescription: 'Updated short desc' }],
+      } as never);
+
+      expect(repository.saveWithTranslations).toHaveBeenCalledWith(
+        expect.anything(),
+        [
+          {
+            locale: 'en',
+            name: undefined,
+            shortDescription: 'Updated short desc',
+            description: undefined,
+          },
+        ],
+      );
+    });
+
+    it('rejects a brand-new-locale translation item with no name even on update (400)', async () => {
+      repository.findById.mockResolvedValue(buildProduct());
+      repository.findTranslationsByProductId.mockResolvedValue([]);
+
+      await expect(
+        service.update('prod-1', {
+          translations: [{ locale: 'en', description: 'only desc' }],
+        } as never),
+      ).rejects.toThrow(BadRequestException);
+      expect(repository.saveWithTranslations).not.toHaveBeenCalled();
+    });
+
+    it('does NOT persist the base-column change when the translation write fails (rollback contract)', async () => {
+      repository.findById.mockResolvedValue(buildProduct());
+      // saveWithTranslations is the repository's transactional boundary:
+      // it either returns the fully-committed entity or throws — nothing
+      // in between is ever observed by the service.
+      repository.saveWithTranslations.mockRejectedValue(new Error('boom'));
+
+      await expect(
+        service.update('prod-1', {
+          name: 'Sẽ không được lưu',
+          translations: [{ locale: 'en', name: 'Will not persist either' }],
+        } as never),
+      ).rejects.toThrow('boom');
     });
   });
 
@@ -261,7 +454,6 @@ describe('ProductsService', () => {
         [buildProduct(), buildProduct({ id: 'prod-2' })],
         45,
       ]);
-      categoriesService.findRef.mockResolvedValue(CATEGORY_REF);
 
       const result = await service.findAllActive({
         page: 2,
@@ -319,6 +511,24 @@ describe('ProductsService', () => {
         } as never),
       ).resolves.toBeDefined();
     });
+
+    it('batch-loads product translations and category refs in exactly one query each regardless of item count (no N+1)', async () => {
+      const products = Array.from({ length: 12 }, (_, i) =>
+        buildProduct({ id: `prod-${i}` }),
+      );
+      repository.findMany.mockResolvedValue([products, products.length]);
+
+      await service.findAllActive({
+        page: 1,
+        limit: 20,
+        sortOrder: 'DESC',
+      } as never);
+
+      expect(repository.findTranslationsByProductIds).toHaveBeenCalledTimes(1);
+      const [ids] = repository.findTranslationsByProductIds.mock.calls[0];
+      expect(ids).toHaveLength(12);
+      expect(categoriesService.findRefsForLocale).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('suggest', () => {
@@ -330,11 +540,10 @@ describe('ProductsService', () => {
   });
 
   describe('findFeatured', () => {
-    it('returns a slim projection with category', async () => {
+    it('returns a slim projection with category and resolvedLocale', async () => {
       repository.findFeatured.mockResolvedValue([
         buildProduct({ isFeatured: true }),
       ]);
-      categoriesService.findRef.mockResolvedValue(CATEGORY_REF);
 
       const result = await service.findFeatured({ limit: 8 });
       expect(result).toEqual([
@@ -346,6 +555,7 @@ describe('ProductsService', () => {
           thumbnailUrl: null,
           shortDescription: null,
           category: CATEGORY_REF,
+          resolvedLocale: 'vi',
         },
       ]);
     });
@@ -387,6 +597,23 @@ describe('ProductsService', () => {
         }),
       );
     });
+
+    it('builds the search cache key with the normalized request locale', async () => {
+      jest
+        .spyOn(I18nContext, 'current')
+        .mockReturnValue({ lang: 'en' } as never);
+      repository.findMany.mockResolvedValue([[], 0]);
+
+      await service.findAllActive({
+        page: 1,
+        limit: 20,
+        sortOrder: 'DESC',
+      } as never);
+
+      expect(cacheService.buildSearchKey).toHaveBeenCalledWith(
+        expect.objectContaining({ locale: 'en' }),
+      );
+    });
   });
 
   describe('featured cache', () => {
@@ -409,21 +636,29 @@ describe('ProductsService', () => {
       expect(repository.findFeatured).toHaveBeenCalled();
       expect(cacheService.setFeatured).toHaveBeenCalledWith('featured-key', []);
     });
+
+    it('builds the featured cache key with the normalized request locale', async () => {
+      jest
+        .spyOn(I18nContext, 'current')
+        .mockReturnValue({ lang: 'en' } as never);
+      repository.findFeatured.mockResolvedValue([]);
+
+      await service.findFeatured({ limit: 8 });
+
+      expect(cacheService.buildFeaturedKey).toHaveBeenCalledWith(8, 'en');
+    });
   });
 
   describe('cache invalidation', () => {
     it('create() always invalidates search, and invalidates featured only when created featured', async () => {
       categoriesService.findRef.mockResolvedValue(CATEGORY_REF);
-      repository.save.mockImplementation((entity) =>
-        Promise.resolve(buildProduct(entity)),
-      );
 
       await service.create({
         name: 'Không nổi bật',
         sku: 'SKU-A',
         price: 1000,
         categoryId: 'cat-1',
-      });
+      } as never);
       expect(cacheService.invalidateSearch).toHaveBeenCalledTimes(1);
       expect(cacheService.invalidateFeatured).not.toHaveBeenCalled();
 
@@ -433,7 +668,7 @@ describe('ProductsService', () => {
         price: 1000,
         categoryId: 'cat-1',
         isFeatured: true,
-      });
+      } as never);
       expect(cacheService.invalidateSearch).toHaveBeenCalledTimes(2);
       expect(cacheService.invalidateFeatured).toHaveBeenCalledTimes(1);
     });
@@ -442,18 +677,16 @@ describe('ProductsService', () => {
       repository.findById.mockResolvedValue(
         buildProduct({ isFeatured: false }),
       );
-      repository.save.mockImplementation((entity) => Promise.resolve(entity));
 
-      await service.update('prod-1', { isFeatured: true });
+      await service.update('prod-1', { isFeatured: true } as never);
       expect(cacheService.invalidateSearch).toHaveBeenCalledTimes(1);
       expect(cacheService.invalidateFeatured).toHaveBeenCalledTimes(1);
     });
 
     it('update() invalidates featured when a displayed field of an already-featured product changes', async () => {
       repository.findById.mockResolvedValue(buildProduct({ isFeatured: true }));
-      repository.save.mockImplementation((entity) => Promise.resolve(entity));
 
-      await service.update('prod-1', { price: 50000 });
+      await service.update('prod-1', { price: 50000 } as never);
       expect(cacheService.invalidateFeatured).toHaveBeenCalledTimes(1);
     });
 
@@ -461,11 +694,20 @@ describe('ProductsService', () => {
       repository.findById.mockResolvedValue(
         buildProduct({ isFeatured: false }),
       );
-      repository.save.mockImplementation((entity) => Promise.resolve(entity));
 
-      await service.update('prod-1', { description: 'mô tả mới' });
+      await service.update('prod-1', { description: 'mô tả mới' } as never);
       expect(cacheService.invalidateSearch).toHaveBeenCalledTimes(1);
       expect(cacheService.invalidateFeatured).not.toHaveBeenCalled();
+    });
+
+    it('update() invalidates featured when only a translation changes on an already-featured product', async () => {
+      repository.findById.mockResolvedValue(buildProduct({ isFeatured: true }));
+      repository.findTranslationsByProductId.mockResolvedValue([]);
+
+      await service.update('prod-1', {
+        translations: [{ locale: 'en', name: 'New EN name' }],
+      } as never);
+      expect(cacheService.invalidateFeatured).toHaveBeenCalledTimes(1);
     });
 
     it('remove() invalidates featured only when the deleted product was featured', async () => {
@@ -482,6 +724,86 @@ describe('ProductsService', () => {
       await service.remove('prod-1');
       expect(cacheService.invalidateSearch).toHaveBeenCalledTimes(1);
       expect(cacheService.invalidateFeatured).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('locale resolution / fallback algorithm', () => {
+    it('uses the requested-locale translation when present and non-blank', async () => {
+      jest
+        .spyOn(I18nContext, 'current')
+        .mockReturnValue({ lang: 'en' } as never);
+      repository.findById.mockResolvedValue(buildProduct());
+      repository.findTranslationsByProductIds.mockResolvedValue([
+        buildTranslation({
+          locale: 'en',
+          name: 'Men basic t-shirt',
+          shortDescription: 'EN short',
+          description: 'EN desc',
+        }),
+      ]);
+
+      const result = await service.findActiveById('prod-1');
+
+      expect(result.name).toBe('Men basic t-shirt');
+      expect(result.shortDescription).toBe('EN short');
+      expect(result.description).toBe('EN desc');
+      expect(result.resolvedLocale).toBe('en');
+    });
+
+    it('falls back to the vi (fallback-locale) translation row when the requested locale is missing', async () => {
+      jest
+        .spyOn(I18nContext, 'current')
+        .mockReturnValue({ lang: 'en' } as never);
+      repository.findById.mockResolvedValue(buildProduct());
+      repository.findTranslationsByProductIds.mockResolvedValue([
+        buildTranslation({
+          locale: 'vi',
+          name: 'Áo thun (bản dịch)',
+          description: null,
+        }),
+      ]);
+
+      const result = await service.findActiveById('prod-1');
+
+      expect(result.name).toBe('Áo thun (bản dịch)');
+      expect(result.resolvedLocale).toBe('vi');
+    });
+
+    it('falls back to the base entity column when there are zero translation rows (legacy row)', async () => {
+      jest
+        .spyOn(I18nContext, 'current')
+        .mockReturnValue({ lang: 'en' } as never);
+      repository.findById.mockResolvedValue(
+        buildProduct({ name: 'Áo thun nam', description: 'Mô tả gốc' }),
+      );
+      repository.findTranslationsByProductIds.mockResolvedValue([]);
+
+      const result = await service.findActiveById('prod-1');
+
+      expect(result.name).toBe('Áo thun nam');
+      expect(result.description).toBe('Mô tả gốc');
+      expect(result.resolvedLocale).toBe('vi');
+    });
+
+    it('treats an unsupported/unknown requested locale as the configured fallback locale', async () => {
+      jest
+        .spyOn(I18nContext, 'current')
+        .mockReturnValue({ lang: 'fr' } as never);
+      repository.findById.mockResolvedValue(
+        buildProduct({ name: 'Áo thun nam' }),
+      );
+      repository.findTranslationsByProductIds.mockResolvedValue([
+        buildTranslation({ locale: 'vi', name: 'Áo thun VI' }),
+      ]);
+
+      const result = await service.findActiveById('prod-1');
+
+      expect(repository.findTranslationsByProductIds).toHaveBeenCalledWith(
+        ['prod-1'],
+        ['vi'],
+      );
+      expect(result.resolvedLocale).toBe('vi');
+      expect(result.name).toBe('Áo thun VI');
     });
   });
 });

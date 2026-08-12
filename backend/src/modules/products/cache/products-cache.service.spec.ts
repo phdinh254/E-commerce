@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { ProductsCacheService } from './products-cache.service';
 import { RedisService } from '../../../infrastructure/cache/redis.service';
 import {
+  PRODUCT_CACHE_SCHEMA_VERSION,
   PRODUCT_FEATURED_GENERATION_KEY,
   PRODUCT_SEARCH_GENERATION_KEY,
 } from './products-cache.constants';
@@ -38,6 +39,7 @@ describe('ProductsCacheService', () => {
         page: 1,
         limit: 20,
         sortOrder: 'DESC',
+        locale: 'vi',
       });
       expect(key).toContain(':0:');
     });
@@ -49,12 +51,14 @@ describe('ProductsCacheService', () => {
         page: 1,
         limit: 20,
         sortOrder: 'DESC',
+        locale: 'vi',
       });
       const keyB = await service.buildSearchKey({
         search: 'quần',
         page: 1,
         limit: 20,
         sortOrder: 'DESC',
+        locale: 'vi',
       });
       expect(keyA).not.toBe(keyB);
     });
@@ -65,11 +69,13 @@ describe('ProductsCacheService', () => {
         page: 1,
         limit: 20,
         sortOrder: 'DESC',
+        locale: 'vi',
       });
       const keyB = await service.buildSearchKey({
         page: 2,
         limit: 20,
         sortOrder: 'DESC',
+        locale: 'vi',
       });
       expect(keyA).not.toBe(keyB);
     });
@@ -81,12 +87,14 @@ describe('ProductsCacheService', () => {
         limit: 20,
         sortBy: 'price',
         sortOrder: 'ASC',
+        locale: 'vi',
       });
       const keyB = await service.buildSearchKey({
         page: 1,
         limit: 20,
         sortBy: 'price',
         sortOrder: 'DESC',
+        locale: 'vi',
       });
       expect(keyA).not.toBe(keyB);
     });
@@ -98,12 +106,14 @@ describe('ProductsCacheService', () => {
         limit: 20,
         sortOrder: 'DESC',
         categoryId: 'cat-1',
+        locale: 'vi',
       });
       const keyB = await service.buildSearchKey({
         page: 1,
         limit: 20,
         sortOrder: 'DESC',
         categoryId: 'cat-2',
+        locale: 'vi',
       });
       expect(keyA).not.toBe(keyB);
     });
@@ -115,35 +125,77 @@ describe('ProductsCacheService', () => {
         limit: 20,
         search: 'áo',
         sortOrder: 'DESC',
+        locale: 'vi',
       });
       const keyB = await service.buildSearchKey({
         search: 'áo',
         sortOrder: 'DESC',
         limit: 20,
         page: 1,
+        locale: 'vi',
       });
       expect(keyA).toBe(keyB);
     });
 
     it('embeds the current generation counter, read from Redis under the expected key', async () => {
       redis.get.mockResolvedValue('7');
-      await service.buildSearchKey({ page: 1, limit: 20, sortOrder: 'DESC' });
+      await service.buildSearchKey({
+        page: 1,
+        limit: 20,
+        sortOrder: 'DESC',
+        locale: 'vi',
+      });
       expect(redis.get).toHaveBeenCalledWith(PRODUCT_SEARCH_GENERATION_KEY);
+    });
+
+    it('changes when the locale changes (cache isolation between vi and en)', async () => {
+      redis.get.mockResolvedValue('3');
+      const keyVi = await service.buildSearchKey({
+        page: 1,
+        limit: 20,
+        sortOrder: 'DESC',
+        locale: 'vi',
+      });
+      const keyEn = await service.buildSearchKey({
+        page: 1,
+        limit: 20,
+        sortOrder: 'DESC',
+        locale: 'en',
+      });
+      expect(keyVi).not.toBe(keyEn);
+    });
+
+    it('embeds the normalized locale as its own key segment', async () => {
+      redis.get.mockResolvedValue('3');
+      const key = await service.buildSearchKey({
+        page: 1,
+        limit: 20,
+        sortOrder: 'DESC',
+        locale: 'en',
+      });
+      expect(key).toContain(':en:');
     });
   });
 
   describe('featured cache key', () => {
     it('changes when limit changes', async () => {
       redis.get.mockResolvedValue('1');
-      const keyA = await service.buildFeaturedKey(8);
-      const keyB = await service.buildFeaturedKey(16);
+      const keyA = await service.buildFeaturedKey(8, 'vi');
+      const keyB = await service.buildFeaturedKey(16, 'vi');
       expect(keyA).not.toBe(keyB);
     });
 
     it('reads the featured-specific generation key, not the search one', async () => {
       redis.get.mockResolvedValue('1');
-      await service.buildFeaturedKey(8);
+      await service.buildFeaturedKey(8, 'vi');
       expect(redis.get).toHaveBeenCalledWith(PRODUCT_FEATURED_GENERATION_KEY);
+    });
+
+    it('changes when the locale changes (cache isolation between vi and en)', async () => {
+      redis.get.mockResolvedValue('1');
+      const keyVi = await service.buildFeaturedKey(8, 'vi');
+      const keyEn = await service.buildFeaturedKey(8, 'en');
+      expect(keyVi).not.toBe(keyEn);
     });
   });
 
@@ -160,7 +212,7 @@ describe('ProductsCacheService', () => {
         meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
       };
       redis.get.mockResolvedValue(
-        JSON.stringify({ schemaVersion: 1, payload }),
+        JSON.stringify({ schemaVersion: PRODUCT_CACHE_SCHEMA_VERSION, payload }),
       );
       const result = await service.getSearch('some-key');
       expect(result).toEqual(payload);
@@ -203,6 +255,14 @@ describe('ProductsCacheService', () => {
       expect(result).toBeNull();
     });
 
+    it('falls back to null for a pre-B205 (v1) envelope — must not be served as if localized', async () => {
+      redis.get.mockResolvedValue(
+        JSON.stringify({ schemaVersion: 1, payload: {} }),
+      );
+      const result = await service.getSearch('some-key');
+      expect(result).toBeNull();
+    });
+
     it('falls back to null when the payload has an unexpected shape (no envelope)', async () => {
       redis.get.mockResolvedValue(JSON.stringify({ items: [] }));
       const result = await service.getSearch('some-key');
@@ -233,6 +293,7 @@ describe('ProductsCacheService', () => {
         page: 1,
         limit: 20,
         sortOrder: 'DESC',
+        locale: 'vi',
       });
       expect(key).toContain(':0:');
     });

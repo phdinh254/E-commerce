@@ -154,6 +154,64 @@ export class CategoriesService {
     return { id: category.id, name: category.name, slug: category.slug };
   }
 
+  /**
+   * Ch20-B205 — batch, locale-aware version of findRef() for Products'
+   * response embed (a Product response includes `category: {id, name,
+   * slug}`, and that `name` must be localized the same way a Category's own
+   * `name` is). One query for the categories + one for their translations
+   * regardless of how many distinct category ids are passed in — same O(1)
+   * shape as toResponseList. Deliberately lives here (not duplicated via a
+   * raw CategoryTranslationEntity repository injected into ProductsModule)
+   * because ProductsModule already imports CategoriesModule with no reverse
+   * dependency, so no circular-module risk; CategoriesRepository itself
+   * stays module-private (only CategoriesService is exported).
+   * `requestedLocale` must already be normalized (validated against the
+   * allowlist) by the caller — this method does not re-validate it.
+   */
+  async findRefsForLocale(
+    ids: string[],
+    requestedLocale: string,
+  ): Promise<Map<string, { id: string; name: string; slug: string }>> {
+    const result = new Map<string, { id: string; name: string; slug: string }>();
+    if (ids.length === 0) return result;
+
+    const categories = await this.categoriesRepository.findByIds(ids);
+    const fallbackLocale = this.i18nConfig.fallbackLanguage;
+    const locales = Array.from(new Set([requestedLocale, fallbackLocale]));
+    const translations =
+      await this.categoriesRepository.findTranslationsByCategoryIds(
+        categories.map((c) => c.id),
+        locales,
+      );
+
+    const byCategoryId = new Map<
+      string,
+      Map<string, CategoryTranslationEntity>
+    >();
+    for (const t of translations) {
+      if (!byCategoryId.has(t.categoryId)) {
+        byCategoryId.set(t.categoryId, new Map());
+      }
+      byCategoryId.get(t.categoryId)!.set(t.locale, t);
+    }
+
+    for (const category of categories) {
+      const localized = this.resolveLocalizedFields(
+        category,
+        byCategoryId.get(category.id) ?? new Map(),
+        requestedLocale,
+        fallbackLocale,
+      );
+      result.set(category.id, {
+        id: category.id,
+        name: localized.name,
+        slug: category.slug,
+      });
+    }
+
+    return result;
+  }
+
   async update(
     id: string,
     dto: UpdateCategoryDto,

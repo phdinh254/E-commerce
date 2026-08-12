@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsInt,
   IsNotEmpty,
@@ -11,9 +13,11 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { i18nValidationMessage } from 'nestjs-i18n';
 import { slugify } from '../../../common/utils/slug.util';
+import { ProductTranslationInputDto } from './product-translation-input.dto';
 
 const SLUG_MAX_LENGTH = 255;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -117,4 +121,28 @@ export class CreateProductDto {
   @Min(0, { message: i18nValidationMessage('validation.min') })
   @Max(1_000_000, { message: i18nValidationMessage('validation.max') })
   featuredOrder?: number;
+
+  /**
+   * Ch20-B205 — optional per-locale content translations, mirroring
+   * CreateCategoryDto's `translations` field exactly. `name`/
+   * `shortDescription`/`description` above keep meaning "the fallback-locale
+   * (`vi`) content", written to the base `ProductEntity` columns as before;
+   * this array is ADDITIONAL locale-specific rows (e.g. `en`) written to
+   * `product_translations`. `locale` allowlist + no-duplicate-locale checks
+   * happen in ProductsService (need runtime config / cross-item context).
+   * Never accepts sku/price/categoryId/slug/isActive/isFeatured/
+   * featuredOrder — those stay exclusively on the top-level DTO fields
+   * above (mass-assignment protection).
+   */
+  @ApiPropertyOptional({
+    type: [ProductTranslationInputDto],
+    description:
+      'Bản dịch bổ sung theo ngôn ngữ (tùy chọn); name/shortDescription/description ở trên luôn là nội dung ngôn ngữ mặc định (vi)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => ProductTranslationInputDto)
+  translations?: ProductTranslationInputDto[];
 }
