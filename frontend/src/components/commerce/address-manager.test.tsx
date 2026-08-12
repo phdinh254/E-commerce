@@ -6,6 +6,15 @@ import { useDeleteAddress } from "@/lib/hooks/use-delete-address";
 import { useSetDefaultAddress } from "@/lib/hooks/use-set-default-address";
 import { AddressManager } from "./address-manager";
 import type { Address } from "@/types/address";
+import { IntlTestProvider } from "@/test/intl-test-provider";
+
+function renderManager() {
+  return render(
+    <IntlTestProvider>
+      <AddressManager />
+    </IntlTestProvider>,
+  );
+}
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/hooks/use-addresses", () => ({ useAddresses: vi.fn() }));
@@ -42,7 +51,7 @@ describe("AddressManager", () => {
     vi.mocked(useDeleteAddress).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
     vi.mocked(useSetDefaultAddress).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
 
-    render(<AddressManager />);
+    renderManager();
 
     expect(screen.queryByText(/Nguyen Van A/)).not.toBeInTheDocument();
   });
@@ -60,7 +69,7 @@ describe("AddressManager", () => {
     vi.mocked(useSetDefaultAddress).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
 
     const user = userEvent.setup();
-    render(<AddressManager />);
+    renderManager();
     await user.click(screen.getByRole("button", { name: "Thử lại" }));
 
     expect(refetch).toHaveBeenCalledTimes(1);
@@ -71,7 +80,7 @@ describe("AddressManager", () => {
     vi.mocked(useDeleteAddress).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
     vi.mocked(useSetDefaultAddress).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
 
-    render(<AddressManager />);
+    renderManager();
 
     expect(screen.getByText("Bạn chưa có địa chỉ nào được lưu.")).toBeInTheDocument();
   });
@@ -87,7 +96,7 @@ describe("AddressManager", () => {
     vi.mocked(useDeleteAddress).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
     vi.mocked(useSetDefaultAddress).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
 
-    render(<AddressManager />);
+    renderManager();
 
     expect(screen.getByText("Mặc định")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Đặt làm mặc định" })).toHaveLength(1);
@@ -106,7 +115,7 @@ describe("AddressManager", () => {
     vi.mocked(useSetDefaultAddress).mockReturnValue({ mutateAsync, isPending: false } as never);
 
     const user = userEvent.setup();
-    render(<AddressManager />);
+    renderManager();
     await user.click(screen.getByRole("button", { name: "Đặt làm mặc định" }));
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith("address-2"));
@@ -118,7 +127,7 @@ describe("AddressManager", () => {
     vi.mocked(useSetDefaultAddress).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
 
     const user = userEvent.setup();
-    render(<AddressManager />);
+    renderManager();
     expect(screen.queryByTestId("address-form-dialog")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Thêm địa chỉ/ }));

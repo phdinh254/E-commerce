@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -10,7 +11,7 @@ export function ConfirmDialog({
   triggerLabel,
   title,
   description,
-  confirmLabel = "Xác nhận",
+  confirmLabel,
   destructive = false,
   onConfirm,
   /** Callers backed by a real mutation (which already toasts on success/error
@@ -27,6 +28,7 @@ export function ConfirmDialog({
   onConfirm?: () => void | Promise<void>;
   showDefaultSuccessToast?: boolean;
 }) {
+  const t = useTranslations("Common");
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -52,7 +54,7 @@ export function ConfirmDialog({
       <AlertDialogTrigger render={<Button variant={destructive ? "destructive" : "outline"} />}>{triggerLabel}</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader><AlertDialogMedia><AlertTriangle aria-hidden="true" /></AlertDialogMedia><AlertDialogTitle>{title}</AlertDialogTitle><AlertDialogDescription>{description}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel>Quay lại</AlertDialogCancel><AlertDialogAction variant={destructive ? "destructive" : "default"} disabled={pending} onClick={handleConfirm}>{pending ? "Đang xử lý..." : confirmLabel}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel>{t("cancel")}</AlertDialogCancel><AlertDialogAction variant={destructive ? "destructive" : "default"} disabled={pending} onClick={handleConfirm}>{pending ? t("processing") : (confirmLabel ?? t("confirm"))}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   );
