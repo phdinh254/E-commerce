@@ -7,10 +7,12 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { ProductEntity } from '../../entities/product.entity';
+import { ProductAttributeTranslationEntity } from './product-attribute-translation.entity';
 
 /**
  * Unlike Product/Category slug (globally unique forever, even
@@ -69,4 +71,11 @@ export class ProductAttributeEntity {
 
   @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', nullable: true })
   deletedAt: Date | null;
+
+  /** Not eager — batch-loading strategy belongs to the service layer. */
+  @OneToMany(
+    () => ProductAttributeTranslationEntity,
+    (translation) => translation.attribute,
+  )
+  translations: ProductAttributeTranslationEntity[];
 }

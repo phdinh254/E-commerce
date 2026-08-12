@@ -6,10 +6,12 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { ProductOptionEntity } from './product-option.entity';
+import { ProductOptionValueTranslationEntity } from './product-option-value-translation.entity';
 
 @Entity({ name: 'product_option_values' })
 @Index('IDX_product_option_values_option_id', ['optionId'])
@@ -50,4 +52,11 @@ export class ProductOptionValueEntity {
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
+
+  /** Not eager — batch-loading strategy belongs to the service layer. */
+  @OneToMany(
+    () => ProductOptionValueTranslationEntity,
+    (translation) => translation.optionValue,
+  )
+  translations: ProductOptionValueTranslationEntity[];
 }

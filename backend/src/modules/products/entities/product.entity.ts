@@ -7,10 +7,12 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { CategoryEntity } from '../../categories/entities/category.entity';
+import { ProductTranslationEntity } from './product-translation.entity';
 
 /**
  * price is an integer count of VND (Vietnamese Dong has no minor/subunit in
@@ -108,4 +110,11 @@ export class ProductEntity {
 
   @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', nullable: true })
   deletedAt: Date | null;
+
+  /** Not eager — batch-loading strategy belongs to the service layer. */
+  @OneToMany(
+    () => ProductTranslationEntity,
+    (translation) => translation.product,
+  )
+  translations: ProductTranslationEntity[];
 }

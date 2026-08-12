@@ -12,6 +12,7 @@ import {
 } from 'typeorm';
 import { ProductEntity } from '../../entities/product.entity';
 import { ProductOptionValueEntity } from './product-option-value.entity';
+import { ProductOptionTranslationEntity } from './product-option-translation.entity';
 
 /**
  * Belongs to exactly one Product — an option is never shared across
@@ -56,4 +57,11 @@ export class ProductOptionEntity {
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
+
+  /** Not eager — batch-loading strategy belongs to the service layer. */
+  @OneToMany(
+    () => ProductOptionTranslationEntity,
+    (translation) => translation.option,
+  )
+  translations: ProductOptionTranslationEntity[];
 }

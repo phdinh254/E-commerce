@@ -11,6 +11,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { CategoryTranslationEntity } from './category-translation.entity';
 
 /**
  * parent_id is nullable (root categories have no parent) and self-referencing
@@ -83,4 +84,11 @@ export class CategoryEntity {
 
   @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz', nullable: true })
   deletedAt: Date | null;
+
+  /** Not eager — batch-loading strategy belongs to the service layer. */
+  @OneToMany(
+    () => CategoryTranslationEntity,
+    (translation) => translation.category,
+  )
+  translations: CategoryTranslationEntity[];
 }

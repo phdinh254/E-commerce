@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProductEntity } from './entities/product.entity';
+import { ProductTranslationEntity } from './entities/product-translation.entity';
 import { ProductsRepository } from './products.repository';
 import { ProductsService } from './products.service';
 import { ProductsController } from './products.controller';
@@ -9,7 +10,9 @@ import { CategoriesModule } from '../categories/categories.module';
 import { StorageModule } from '../../infrastructure/storage/storage.module';
 
 import { ProductOptionEntity } from './variants/entities/product-option.entity';
+import { ProductOptionTranslationEntity } from './variants/entities/product-option-translation.entity';
 import { ProductOptionValueEntity } from './variants/entities/product-option-value.entity';
+import { ProductOptionValueTranslationEntity } from './variants/entities/product-option-value-translation.entity';
 import { ProductVariantEntity } from './variants/entities/product-variant.entity';
 import { ProductVariantOptionValueEntity } from './variants/entities/product-variant-option-value.entity';
 import { ProductVariantChangeLogEntity } from './variants/entities/product-variant-change-log.entity';
@@ -21,6 +24,7 @@ import { ProductVariantsService } from './variants/product-variants.service';
 import { ProductVariantsController } from './variants/product-variants.controller';
 
 import { ProductAttributeEntity } from './attributes/entities/product-attribute.entity';
+import { ProductAttributeTranslationEntity } from './attributes/entities/product-attribute-translation.entity';
 import { ProductAttributesRepository } from './attributes/product-attributes.repository';
 import { ProductAttributesService } from './attributes/product-attributes.service';
 import { ProductAttributesController } from './attributes/product-attributes.controller';
@@ -34,12 +38,16 @@ import { ProductImagesController } from './images/product-images.controller';
   imports: [
     TypeOrmModule.forFeature([
       ProductEntity,
+      ProductTranslationEntity,
       ProductOptionEntity,
+      ProductOptionTranslationEntity,
       ProductOptionValueEntity,
+      ProductOptionValueTranslationEntity,
       ProductVariantEntity,
       ProductVariantOptionValueEntity,
       ProductVariantChangeLogEntity,
       ProductAttributeEntity,
+      ProductAttributeTranslationEntity,
       ProductImageEntity,
     ]),
     CategoriesModule,
