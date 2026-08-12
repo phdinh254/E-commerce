@@ -10,6 +10,9 @@
     "option_already_exists": "This option or value name already exists on this product",
     "attribute_not_found": "Attribute not found for this product",
     "attribute_already_exists": "This attribute name already exists on this product",
-    "translation_name_required": "A name is required to create a translation for a new locale"
+    "translation_name_required": "A name is required to create a translation for a new locale",
+    "option_translation_name_required": "A name is required to create an option translation for a new locale",
+    "option_value_translation_value_required": "A value is required to create an option value translation for a new locale",
+    "attribute_translation_fields_required": "Both name and value are required to create an attribute translation for a new locale"
   }
 }

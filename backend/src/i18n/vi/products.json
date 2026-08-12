@@ -10,6 +10,9 @@
     "option_already_exists": "Tên option hoặc value đã tồn tại trong sản phẩm này",
     "attribute_not_found": "Không tìm thấy thuộc tính của sản phẩm này",
     "attribute_already_exists": "Tên thuộc tính đã tồn tại trong sản phẩm này",
-    "translation_name_required": "Cần cung cấp tên để tạo bản dịch cho một ngôn ngữ mới"
+    "translation_name_required": "Cần cung cấp tên để tạo bản dịch cho một ngôn ngữ mới",
+    "option_translation_name_required": "Cần cung cấp tên để tạo bản dịch option cho một ngôn ngữ mới",
+    "option_value_translation_value_required": "Cần cung cấp value để tạo bản dịch value cho một ngôn ngữ mới",
+    "attribute_translation_fields_required": "Cần cung cấp cả tên và giá trị để tạo bản dịch thuộc tính cho một ngôn ngữ mới"
   }
 }

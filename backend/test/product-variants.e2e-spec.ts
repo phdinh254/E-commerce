@@ -1102,4 +1102,443 @@ describe('Product Options / Variants / Attributes (e2e)', () => {
   // main.ts's real bootstrap() does, matching how Chapters 8/9 verified
   // Swagger (a live server process + curl /docs-json), not through the
   // e2e Nest testing module. See the final report for that verification.
+
+  // ---------------------------------------------------------------------
+  // Ch20-B206 — content i18n for ProductOption / ProductOptionValue /
+  // ProductAttribute. Kept in this file (not a separate spec) since it's
+  // this file that already owns the truncation/helpers for all three
+  // entities under test.
+  // ---------------------------------------------------------------------
+  interface LocalizedValueBody {
+    id: string;
+    value: string;
+    displayOrder: number;
+    resolvedLocale: string;
+  }
+
+  describe('Content i18n (Ch20-B206)', () => {
+    describe('ProductOption / ProductOptionValue', () => {
+      it('create with translations, then GET localizes name/value by Accept-Language, with vi/base fallback', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+
+        const res = await request(server())
+          .post(`/api/v1/products/${product.id}/options`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            name: 'Màu sắc',
+            values: [
+              {
+                value: 'Đỏ',
+                translations: [{ locale: 'en', value: 'Red' }],
+              },
+              { value: 'Xanh' }, // no translation -> falls back to base column
+            ],
+            translations: [{ locale: 'en', name: 'Color' }],
+          });
+        expect(res.status).toBe(201);
+
+        const enList = await request(server())
+          .get(`/api/v1/products/${product.id}/options`)
+          .set('Accept-Language', 'en');
+        expect(enList.status).toBe(200);
+        const enOption = enList.body[0] as {
+          name: string;
+          resolvedLocale: string;
+          values: LocalizedValueBody[];
+        };
+        expect(enOption.name).toBe('Color');
+        expect(enOption.resolvedLocale).toBe('en');
+        const enRed = enOption.values.find((v) => v.value === 'Red');
+        expect(enRed).toBeDefined();
+        expect(enRed?.resolvedLocale).toBe('en');
+        const enXanh = enOption.values.find((v) => v.value === 'Xanh');
+        expect(enXanh).toBeDefined();
+        expect(enXanh?.resolvedLocale).toBe('vi');
+
+        const viList = await request(server())
+          .get(`/api/v1/products/${product.id}/options`)
+          .set('Accept-Language', 'vi');
+        const viOption = viList.body[0] as {
+          name: string;
+          resolvedLocale: string;
+          values: LocalizedValueBody[];
+        };
+        expect(viOption.name).toBe('Màu sắc');
+        expect(viOption.resolvedLocale).toBe('vi');
+        expect(viOption.values.find((v) => v.value === 'Đỏ')).toBeDefined();
+      });
+
+      it('addValue endpoint accepts translations too, visible on a subsequent localized GET', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        const option = await createOption(token, product.id, 'Kích thước', [
+          'M',
+        ]);
+
+        const addRes = await request(server())
+          .post(`/api/v1/products/${product.id}/options/${option.id}/values`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            value: 'Lớn',
+            translations: [{ locale: 'en', value: 'Large' }],
+          });
+        expect(addRes.status).toBe(201);
+        expect(addRes.body.resolvedLocale).toBe('vi');
+
+        const enList = await request(server())
+          .get(`/api/v1/products/${product.id}/options`)
+          .set('Accept-Language', 'en');
+        const addedOption = enList.body[0] as { values: LocalizedValueBody[] };
+        const values = addedOption.values.map((v) => v.value);
+        expect(values).toContain('Large');
+      });
+
+      it('preserves non-localized technical fields (normalizedName not exposed; displayOrder/id preserved) and ordering', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        await request(server())
+          .post(`/api/v1/products/${product.id}/options`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            name: 'Màu sắc',
+            values: [
+              { value: 'B', displayOrder: 1 },
+              { value: 'A', displayOrder: 0 },
+            ],
+            translations: [{ locale: 'en', name: 'Color EN' }],
+          });
+
+        const res = await request(server())
+          .get(`/api/v1/products/${product.id}/options`)
+          .set('Accept-Language', 'en');
+
+        const orderedOption = res.body[0] as {
+          normalizedName?: string;
+          values: (LocalizedValueBody & { normalizedValue?: string })[];
+        };
+        const values = orderedOption.values;
+        expect(values.map((v) => v.value)).toEqual(['A', 'B']);
+        expect(orderedOption.normalizedName).toBeUndefined();
+        expect(values[0].normalizedValue).toBeUndefined();
+      });
+
+      it('rejects a duplicate locale within an option translations payload (409)', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        const res = await request(server())
+          .post(`/api/v1/products/${product.id}/options`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            name: 'Màu sắc',
+            values: [{ value: 'Đỏ' }],
+            translations: [
+              { locale: 'en', name: 'A' },
+              { locale: 'en', name: 'B' },
+            ],
+          });
+        expect(res.status).toBe(409);
+      });
+
+      it('rejects an unsupported locale in an option translations payload (400)', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        const res = await request(server())
+          .post(`/api/v1/products/${product.id}/options`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            name: 'Màu sắc',
+            values: [{ value: 'Đỏ' }],
+            translations: [{ locale: 'fr', name: 'Couleur' }],
+          });
+        expect(res.status).toBe(400);
+      });
+
+      it('rejects a duplicate locale within a value translations payload (409)', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        const res = await request(server())
+          .post(`/api/v1/products/${product.id}/options`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            name: 'Màu sắc',
+            values: [
+              {
+                value: 'Đỏ',
+                translations: [
+                  { locale: 'en', value: 'A' },
+                  { locale: 'en', value: 'B' },
+                ],
+              },
+            ],
+          });
+        expect(res.status).toBe(409);
+      });
+
+      it('no N+1: listing options+values for a product issues a fixed, small number of queries regardless of option/value count', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        await request(server())
+          .post(`/api/v1/products/${product.id}/options`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            name: 'Màu sắc',
+            values: [
+              { value: 'Đỏ', translations: [{ locale: 'en', value: 'Red' }] },
+              {
+                value: 'Xanh',
+                translations: [{ locale: 'en', value: 'Blue' }],
+              },
+              {
+                value: 'Vàng',
+                translations: [{ locale: 'en', value: 'Yellow' }],
+              },
+            ],
+            translations: [{ locale: 'en', name: 'Color' }],
+          });
+        await request(server())
+          .post(`/api/v1/products/${product.id}/options`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            name: 'Kích thước',
+            values: [{ value: 'M' }, { value: 'L' }, { value: 'XL' }],
+            translations: [{ locale: 'en', name: 'Size' }],
+          });
+
+        let queryCount = 0;
+        const dsAny = dataSource as unknown as {
+          query: (...args: unknown[]) => Promise<unknown>;
+        };
+        const originalQuery = dsAny.query.bind(dataSource) as (
+          ...args: unknown[]
+        ) => Promise<unknown>;
+        dsAny.query = (...args: unknown[]) => {
+          const sql = typeof args[0] === 'string' ? args[0] : '';
+          if (
+            /product_option_translations|product_option_value_translations/.test(
+              sql,
+            )
+          ) {
+            queryCount += 1;
+          }
+          return originalQuery(...args);
+        };
+
+        const res = await request(server())
+          .get(`/api/v1/products/${product.id}/options`)
+          .set('Accept-Language', 'en');
+        expect(res.status).toBe(200);
+        expect(res.body).toHaveLength(2);
+
+        dsAny.query = originalQuery;
+
+        // Exactly one query against each translation table, regardless of
+        // how many options/values exist for the product.
+        expect(queryCount).toBeLessThanOrEqual(2);
+      });
+    });
+
+    describe('ProductAttribute', () => {
+      async function createAttribute(
+        token: string,
+        productId: string,
+        body: Record<string, unknown>,
+      ): Promise<request.Response> {
+        return request(server())
+          .post(`/api/v1/products/${productId}/attributes`)
+          .set('Authorization', `Bearer ${token}`)
+          .send(body);
+      }
+
+      it('create with translations, GET localizes name/value with vi/base fallback', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+
+        const created = await createAttribute(token, product.id, {
+          name: 'Xuất xứ',
+          value: 'Việt Nam',
+          unit: null,
+          translations: [{ locale: 'en', name: 'Origin', value: 'Vietnam' }],
+        });
+        expect(created.status).toBe(201);
+
+        const enRes = await request(server())
+          .get(`/api/v1/products/${product.id}/attributes`)
+          .set('Accept-Language', 'en');
+        expect(enRes.body[0].name).toBe('Origin');
+        expect(enRes.body[0].value).toBe('Vietnam');
+        expect(enRes.body[0].resolvedLocale).toBe('en');
+        expect(enRes.body[0].unit).toBeNull();
+
+        const viRes = await request(server())
+          .get(`/api/v1/products/${product.id}/attributes`)
+          .set('Accept-Language', 'vi');
+        expect(viRes.body[0].name).toBe('Xuất xứ');
+        expect(viRes.body[0].value).toBe('Việt Nam');
+        expect(viRes.body[0].resolvedLocale).toBe('vi');
+      });
+
+      it('falls back to vi translation row when only vi exists and en is requested', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        await createAttribute(token, product.id, {
+          name: 'Chất liệu gốc',
+          value: 'Cotton',
+          translations: [
+            { locale: 'vi', name: 'Chất liệu VI', value: 'Cotton VI' },
+          ],
+        });
+
+        const res = await request(server())
+          .get(`/api/v1/products/${product.id}/attributes`)
+          .set('Accept-Language', 'en');
+        expect(res.body[0].name).toBe('Chất liệu VI');
+        expect(res.body[0].resolvedLocale).toBe('vi');
+      });
+
+      it('PATCH updates an existing translation (merge/upsert), leaving other locales untouched', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        const created = await createAttribute(token, product.id, {
+          name: 'Ban đầu',
+          value: 'Giá trị đầu',
+          translations: [
+            { locale: 'en', name: 'Initial EN', value: 'Initial value EN' },
+          ],
+        });
+
+        const patched = await request(server())
+          .patch(`/api/v1/products/${product.id}/attributes/${created.body.id}`)
+          .set('Authorization', `Bearer ${token}`)
+          .set('Accept-Language', 'en')
+          .send({
+            translations: [{ locale: 'en', value: 'Updated value EN' }],
+          });
+        expect(patched.status).toBe(200);
+        expect(patched.body.name).toBe('Initial EN');
+        expect(patched.body.value).toBe('Updated value EN');
+
+        const viRes = await request(server())
+          .get(`/api/v1/products/${product.id}/attributes`)
+          .set('Accept-Language', 'vi');
+        expect(viRes.body[0].name).toBe('Ban đầu');
+      });
+
+      it('rejects a duplicate locale within the translations payload (409)', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        const res = await createAttribute(token, product.id, {
+          name: 'Trùng',
+          value: 'X',
+          translations: [
+            { locale: 'en', name: 'A', value: 'A' },
+            { locale: 'en', name: 'B', value: 'B' },
+          ],
+        });
+        expect(res.status).toBe(409);
+      });
+
+      it('rejects an unsupported locale in translations (400)', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        const res = await createAttribute(token, product.id, {
+          name: 'Locale không hỗ trợ',
+          value: 'X',
+          translations: [{ locale: 'fr', name: 'Bonjour', value: 'Y' }],
+        });
+        expect(res.status).toBe(400);
+      });
+
+      it('rejects a brand-new translation locale missing value (name present, value missing)', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        const res = await createAttribute(token, product.id, {
+          name: 'Thiếu value',
+          value: 'X',
+          translations: [{ locale: 'en', name: 'Missing value' }],
+        });
+        expect(res.status).toBe(400);
+      });
+
+      it('rejects raw translation id/attributeId fields via whitelist (mass-assignment protection)', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        const res = await createAttribute(token, product.id, {
+          name: 'Chan mass-assign',
+          value: 'X',
+          translations: [
+            {
+              locale: 'en',
+              name: 'X',
+              value: 'Y',
+              id: '11111111-1111-1111-1111-111111111111',
+              attributeId: '11111111-1111-1111-1111-111111111111',
+            },
+          ],
+        });
+        expect(res.status).toBe(400);
+      });
+
+      it('soft-deleting an attribute does not delete its translation rows', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        const created = await createAttribute(token, product.id, {
+          name: 'Sẽ bị xóa mềm',
+          value: 'X',
+          translations: [{ locale: 'en', name: 'Soft deleted', value: 'X EN' }],
+        });
+
+        await request(server())
+          .delete(
+            `/api/v1/products/${product.id}/attributes/${created.body.id}`,
+          )
+          .set('Authorization', `Bearer ${token}`);
+
+        const rows = await dataSource.query(
+          'SELECT * FROM "product_attribute_translations" WHERE attribute_id = $1',
+          [created.body.id],
+        );
+        expect(rows).toHaveLength(1);
+        expect(rows[0].locale).toBe('en');
+      });
+
+      it('no N+1: listing several attributes issues one translation query regardless of count', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        for (let i = 0; i < 4; i += 1) {
+          await createAttribute(token, product.id, {
+            name: `Attr ${i}`,
+            value: `Value ${i}`,
+            translations: [
+              { locale: 'en', name: `Attr EN ${i}`, value: `Value EN ${i}` },
+            ],
+          });
+        }
+
+        let queryCount = 0;
+        const dsAny = dataSource as unknown as {
+          query: (...args: unknown[]) => Promise<unknown>;
+        };
+        const originalQuery = dsAny.query.bind(dataSource) as (
+          ...args: unknown[]
+        ) => Promise<unknown>;
+        dsAny.query = (...args: unknown[]) => {
+          const sql = typeof args[0] === 'string' ? args[0] : '';
+          if (/product_attribute_translations/.test(sql)) {
+            queryCount += 1;
+          }
+          return originalQuery(...args);
+        };
+
+        const res = await request(server())
+          .get(`/api/v1/products/${product.id}/attributes`)
+          .set('Accept-Language', 'en');
+        expect(res.status).toBe(200);
+        expect(res.body).toHaveLength(4);
+
+        dsAny.query = originalQuery;
+        expect(queryCount).toBeLessThanOrEqual(1);
+      });
+    });
+  });
 });

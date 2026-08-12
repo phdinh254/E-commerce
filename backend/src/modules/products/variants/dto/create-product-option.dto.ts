@@ -15,6 +15,7 @@ import {
 } from 'class-validator';
 import { i18nValidationMessage } from 'nestjs-i18n';
 import { CreateOptionValueDto } from './create-option-value.dto';
+import { ProductOptionTranslationInputDto } from './product-option-translation-input.dto';
 
 export class CreateProductOptionDto {
   @ApiProperty({ example: 'Màu sắc', maxLength: 100 })
@@ -40,4 +41,24 @@ export class CreateProductOptionDto {
   @ValidateNested({ each: true })
   @Type(() => CreateOptionValueDto)
   values: CreateOptionValueDto[];
+
+  /**
+   * Ch20-B206 — optional per-locale translations for this option's `name`.
+   * `name` above keeps meaning "the fallback-locale (`vi`) content", written
+   * to the base ProductOptionEntity column; this array is ADDITIONAL
+   * locale-specific rows written to product_option_translations. Locale
+   * allowlist + duplicate checks happen in ProductOptionsService (need
+   * runtime config / cross-item context).
+   */
+  @ApiPropertyOptional({
+    type: [ProductOptionTranslationInputDto],
+    description:
+      'Bản dịch bổ sung theo ngôn ngữ cho tên option (tùy chọn); name ở trên luôn là nội dung ngôn ngữ mặc định (vi)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => ProductOptionTranslationInputDto)
+  translations?: ProductOptionTranslationInputDto[];
 }

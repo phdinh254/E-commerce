@@ -24,4 +24,10 @@ export class ProductAttributeResponseDto {
 
   @ApiProperty()
   updatedAt: Date;
+
+  /** Ch20-B206 — which locale `name`/`value` above actually came from after
+   * the read-path fallback algorithm ran (requested -> vi -> base column).
+   * See CategoryResponseDto.resolvedLocale for the identical algorithm. */
+  @ApiProperty({ example: 'vi' })
+  resolvedLocale: string;
 }

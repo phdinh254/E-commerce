@@ -1,4 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { I18nService } from 'nestjs-i18n';
 import { QueryFailedError } from 'typeorm';
 import { ProductOptionsService } from './product-options.service';
 import { ProductOptionsRepository } from './product-options.repository';
@@ -43,6 +45,8 @@ describe('ProductOptionsService', () => {
       | 'findOptionById'
       | 'createOptionWithValues'
       | 'addValue'
+      | 'findTranslationsByOptionIds'
+      | 'findTranslationsByValueIds'
     >
   >;
   let productsService: jest.Mocked<
@@ -58,14 +62,24 @@ describe('ProductOptionsService', () => {
       findOptionById: jest.fn(),
       createOptionWithValues: jest.fn(),
       addValue: jest.fn(),
+      findTranslationsByOptionIds: jest.fn().mockResolvedValue([]),
+      findTranslationsByValueIds: jest.fn().mockResolvedValue([]),
     };
     productsService = {
       getManageableOrThrow: jest.fn().mockResolvedValue(buildProduct()),
       getPublicOrThrow: jest.fn().mockResolvedValue(buildProduct()),
     };
+    const configService = {
+      get: jest.fn(() => ({
+        fallbackLanguage: 'vi',
+        supportedLanguages: ['vi', 'en'],
+      })),
+    } as unknown as ConfigService;
     service = new ProductOptionsService(
       repository as unknown as ProductOptionsRepository,
       productsService as unknown as ProductsService,
+      { translate: jest.fn((key: string) => key) } as unknown as I18nService,
+      configService,
     );
   });
 
@@ -197,14 +211,111 @@ describe('ProductOptionsService', () => {
 
       expect(result).toHaveLength(2);
       expect(result.find((o) => o.id === 'opt-a')?.values).toEqual([
-        { id: 'val-1', value: 'X', displayOrder: 0 },
+        { id: 'val-1', value: 'X', displayOrder: 0, resolvedLocale: 'vi' },
       ]);
+    });
+
+    it('batch-loads translations in O(1) queries regardless of option/value count', async () => {
+      const optionA = buildOption({ id: 'opt-a', displayOrder: 0 });
+      const optionB = buildOption({ id: 'opt-b', displayOrder: 1 });
+      repository.findByProductId.mockResolvedValue([optionA, optionB]);
+      repository.findValuesByOptionIds.mockResolvedValue([
+        {
+          id: 'val-1',
+          optionId: 'opt-a',
+          value: 'X',
+          displayOrder: 0,
+        } as ProductOptionValueEntity,
+        {
+          id: 'val-2',
+          optionId: 'opt-b',
+          value: 'Y',
+          displayOrder: 0,
+        } as ProductOptionValueEntity,
+      ]);
+
+      await service.listOptions('prod-1');
+
+      expect(repository.findTranslationsByOptionIds).toHaveBeenCalledTimes(1);
+      expect(repository.findTranslationsByValueIds).toHaveBeenCalledTimes(1);
     });
 
     it('returns an empty array for a product with no options', async () => {
       repository.findByProductId.mockResolvedValue([]);
       const result = await service.listOptions('prod-1');
       expect(result).toEqual([]);
+    });
+  });
+
+  describe('content translations (Ch20-B206)', () => {
+    it('rejects an unsupported locale in an option translations item', async () => {
+      await expect(
+        service.createOption('prod-1', {
+          name: 'Màu sắc',
+          values: [{ value: 'Đỏ' }],
+          translations: [{ locale: 'fr', name: 'Couleur' }],
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(repository.createOptionWithValues).not.toHaveBeenCalled();
+    });
+
+    it('rejects a duplicate locale within an option translations payload', async () => {
+      await expect(
+        service.createOption('prod-1', {
+          name: 'Màu sắc',
+          values: [{ value: 'Đỏ' }],
+          translations: [
+            { locale: 'en', name: 'A' },
+            { locale: 'en', name: 'B' },
+          ],
+        }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(repository.createOptionWithValues).not.toHaveBeenCalled();
+    });
+
+    it('rejects an option translations item with no name (create-only, always a fresh row)', async () => {
+      await expect(
+        service.createOption('prod-1', {
+          name: 'Màu sắc',
+          values: [{ value: 'Đỏ' }],
+          translations: [{ locale: 'en' }],
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(repository.createOptionWithValues).not.toHaveBeenCalled();
+    });
+
+    it('rejects a value translations item with no value', async () => {
+      await expect(
+        service.createOption('prod-1', {
+          name: 'Màu sắc',
+          values: [{ value: 'Đỏ', translations: [{ locale: 'en' }] }],
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(repository.createOptionWithValues).not.toHaveBeenCalled();
+    });
+
+    it('falls back requested -> vi -> base column for option name and value', async () => {
+      const optionA = buildOption({ id: 'opt-a', name: 'Màu sắc' });
+      repository.findByProductId.mockResolvedValue([optionA]);
+      repository.findValuesByOptionIds.mockResolvedValue([
+        {
+          id: 'val-1',
+          optionId: 'opt-a',
+          value: 'Đỏ',
+          displayOrder: 0,
+        } as ProductOptionValueEntity,
+      ]);
+      repository.findTranslationsByOptionIds.mockResolvedValue([
+        { optionId: 'opt-a', locale: 'vi', name: 'Màu sắc VI' } as any,
+      ]);
+      repository.findTranslationsByValueIds.mockResolvedValue([]);
+
+      const result = await service.listOptions('prod-1');
+
+      expect(result[0].name).toBe('Màu sắc VI');
+      expect(result[0].resolvedLocale).toBe('vi');
+      expect(result[0].values[0].value).toBe('Đỏ');
+      expect(result[0].values[0].resolvedLocale).toBe('vi');
     });
   });
 });
