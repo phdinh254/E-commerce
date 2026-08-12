@@ -7,6 +7,7 @@
     "parent_not_found": "The parent category does not exist or has been deleted",
     "self_parent": "A category cannot be its own parent",
     "parent_cycle": "Cannot set a subcategory as its own parent (would create a cycle)",
-    "slug_already_exists": "This category slug already exists"
+    "slug_already_exists": "This category slug already exists",
+    "translation_name_required": "A name is required to create a translation for a new locale"
   }
 }

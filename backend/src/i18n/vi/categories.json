@@ -7,6 +7,7 @@
     "parent_not_found": "Danh mục cha không tồn tại hoặc đã bị xóa",
     "self_parent": "Danh mục không thể là cha của chính nó",
     "parent_cycle": "Không thể đặt danh mục con làm cha (tạo vòng lặp)",
-    "slug_already_exists": "Slug danh mục đã tồn tại"
+    "slug_already_exists": "Slug danh mục đã tồn tại",
+    "translation_name_required": "Cần cung cấp tên để tạo bản dịch cho một ngôn ngữ mới"
   }
 }

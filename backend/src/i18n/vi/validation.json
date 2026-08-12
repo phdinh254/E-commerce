@@ -12,5 +12,6 @@
   "invalid_slug_format": "slug chỉ được chứa chữ thường, số và dấu gạch ngang",
   "invalid_sku_format": "sku chỉ được chứa chữ hoa, số, dấu gạch ngang hoặc gạch dưới, không bắt đầu/kết thúc bằng ký tự đặc biệt",
   "duplicate_locale": "Bản dịch cho ngôn ngữ này đã tồn tại",
-  "unsupported_locale": "Ngôn ngữ này không được hỗ trợ"
+  "unsupported_locale": "Ngôn ngữ này không được hỗ trợ",
+  "invalid_locale_format": "locale phải có dạng \"en\" hoặc \"en-us\""
 }

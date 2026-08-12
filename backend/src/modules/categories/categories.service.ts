@@ -1,16 +1,23 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { QueryFailedError } from 'typeorm';
 import { I18nContext, I18nService } from 'nestjs-i18n';
-import { CategoriesRepository } from './categories.repository';
+import {
+  CategoriesRepository,
+  CategoryTranslationUpsertInput,
+} from './categories.repository';
 import { CategoryEntity } from './entities/category.entity';
+import { CategoryTranslationEntity } from './entities/category-translation.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { QueryCategoryDto } from './dto/query-category.dto';
+import { CategoryTranslationInputDto } from './dto/category-translation-input.dto';
 import {
   CategoryResponseDto,
   PaginatedCategoryResponseDto,
 } from './dto/category-response.dto';
 import { slugify } from '../../common/utils/slug.util';
+import { I18nConfig } from '../../config/configuration';
 import {
   translatableBadRequestException,
   translatableConflictException,
@@ -18,13 +25,30 @@ import {
 } from '../../common/exceptions/translatable-http-exceptions';
 
 const POSTGRES_UNIQUE_VIOLATION = '23505';
+const TRANSLATION_LOCALE_UNIQUE_CONSTRAINT =
+  'UQ_category_translations_category_id_locale';
+
+const DEFAULT_I18N_CONFIG: I18nConfig = {
+  fallbackLanguage: 'vi',
+  supportedLanguages: ['vi', 'en'],
+};
 
 @Injectable()
 export class CategoriesService {
+  /** Ch20-B204 — content-translation config (allowlist + fallback locale),
+   * read once at construction time; a process restart is required to pick
+   * up an I18N_SUPPORTED_LANGUAGES change, matching how the rest of this
+   * config is consumed (see app.module.ts's I18nModule.forRootAsync). */
+  private readonly i18nConfig: I18nConfig;
+
   constructor(
     private readonly categoriesRepository: CategoriesRepository,
     private readonly i18n: I18nService,
-  ) {}
+    private readonly configService: ConfigService,
+  ) {
+    this.i18nConfig =
+      this.configService.get<I18nConfig>('i18n') ?? DEFAULT_I18N_CONFIG;
+  }
 
   /**
    * Ch20-B200 — resolves the i18n key against the *current request's*
@@ -50,6 +74,12 @@ export class CategoriesService {
       await this.assertParentExists(dto.parentId);
     }
 
+    this.validateTranslationsPayload(dto.translations);
+    // A brand-new category has zero existing translation rows, so every
+    // item in `translations` (if any) is necessarily a fresh insert -> all
+    // of them require `name`.
+    this.assertTranslationNamesPresent(dto.translations, new Set());
+
     const entity = this.categoriesRepository.create({
       name,
       slug,
@@ -60,8 +90,11 @@ export class CategoriesService {
       isActive: dto.isActive ?? true,
     });
 
-    const saved = await this.saveOrThrowOnDuplicateSlug(entity);
-    return this.toResponse(saved);
+    const saved = await this.saveWithTranslationsOrThrow(
+      entity,
+      dto.translations,
+    );
+    return this.toResponseSingle(saved);
   }
 
   async findAllActive(
@@ -78,7 +111,7 @@ export class CategoriesService {
     });
 
     return {
-      items: items.map((item) => this.toResponse(item)),
+      items: await this.toResponseList(items),
       meta: {
         page: query.page,
         limit: query.limit,
@@ -93,7 +126,7 @@ export class CategoriesService {
     if (!category || !category.isActive) {
       throw this.notFound();
     }
-    return this.toResponse(category);
+    return this.toResponseSingle(category);
   }
 
   async findActiveBySlug(slug: string): Promise<CategoryResponseDto> {
@@ -101,7 +134,7 @@ export class CategoriesService {
     if (!category || !category.isActive) {
       throw this.notFound();
     }
-    return this.toResponse(category);
+    return this.toResponseSingle(category);
   }
 
   /**
@@ -151,8 +184,23 @@ export class CategoriesService {
       category.parentId = dto.parentId;
     }
 
-    const saved = await this.saveOrThrowOnDuplicateSlug(category);
-    return this.toResponse(saved);
+    this.validateTranslationsPayload(dto.translations);
+    if (dto.translations && dto.translations.length > 0) {
+      // PATCH/merge semantics (Ch20-B204): a locale not mentioned in the
+      // payload is left untouched. Need to know which of the payload's
+      // locales already have a row, to require `name` only for the ones
+      // that would be a fresh insert.
+      const existing =
+        await this.categoriesRepository.findTranslationsByCategoryId(id);
+      const existingLocales = new Set(existing.map((t) => t.locale));
+      this.assertTranslationNamesPresent(dto.translations, existingLocales);
+    }
+
+    const saved = await this.saveWithTranslationsOrThrow(
+      category,
+      dto.translations,
+    );
+    return this.toResponseSingle(saved);
   }
 
   async remove(id: string): Promise<void> {
@@ -234,12 +282,103 @@ export class CategoriesService {
     }
   }
 
-  private async saveOrThrowOnDuplicateSlug(
+  /**
+   * Ch20-B204 — validates the client-supplied `translations` array
+   * (locale allowlist + no repeated locale within the same payload).
+   * Both checks map to a 409 CONFLICT / 400 BAD_REQUEST respectively (see
+   * inline comments) using the pre-placed generic
+   * `validation.unsupported_locale` / `validation.duplicate_locale` i18n
+   * keys. Kept as a manual service-level check rather than a class-validator
+   * decorator because `locale` support depends on runtime config
+   * (I18N_SUPPORTED_LANGUAGES) and duplicate detection is cross-item — see
+   * CategoryTranslationInputDto's docblock.
+   */
+  private validateTranslationsPayload(
+    translations: CategoryTranslationInputDto[] | undefined,
+  ): void {
+    if (!translations || translations.length === 0) return;
+
+    const seenLocales = new Set<string>();
+    for (const item of translations) {
+      const locale = item.locale.toLowerCase();
+
+      if (!this.i18nConfig.supportedLanguages.includes(locale)) {
+        throw translatableBadRequestException(
+          'TRANSLATION_LOCALE_UNSUPPORTED',
+          'validation.unsupported_locale',
+          this.translate('validation.unsupported_locale'),
+          { locale },
+        );
+      }
+
+      if (seenLocales.has(locale)) {
+        // Chosen as 409 (not 400) so it maps to the SAME status/code as the
+        // DB-level race-condition duplicate caught in
+        // saveWithTranslationsOrThrow — one stable contract for "this
+        // locale is duplicated" regardless of whether it was caught in the
+        // payload or under a concurrent-write race.
+        throw translatableConflictException(
+          'TRANSLATION_LOCALE_DUPLICATE',
+          'validation.duplicate_locale',
+          this.translate('validation.duplicate_locale'),
+          { locale },
+        );
+      }
+      seenLocales.add(locale);
+    }
+  }
+
+  /**
+   * `name` is NOT NULL on category_translations, so it's required whenever
+   * an item in `translations` would create a brand-new (categoryId, locale)
+   * row. `existingLocales` is the set of locales that already have a row
+   * for this category (empty for `create`, since every row is new there).
+   */
+  private assertTranslationNamesPresent(
+    translations: CategoryTranslationInputDto[] | undefined,
+    existingLocales: Set<string>,
+  ): void {
+    if (!translations) return;
+    for (const item of translations) {
+      const locale = item.locale.toLowerCase();
+      const isNewRow = !existingLocales.has(locale);
+      const hasName = item.name !== undefined && item.name.trim() !== '';
+      if (isNewRow && !hasName) {
+        throw translatableBadRequestException(
+          'TRANSLATION_NAME_REQUIRED',
+          'categories.errors.translation_name_required',
+          this.translate('categories.errors.translation_name_required'),
+          { locale },
+        );
+      }
+    }
+  }
+
+  private async saveWithTranslationsOrThrow(
     entity: CategoryEntity,
+    translations: CategoryTranslationInputDto[] | undefined,
   ): Promise<CategoryEntity> {
+    const upserts: CategoryTranslationUpsertInput[] = (translations ?? []).map(
+      (t) => ({
+        locale: t.locale.toLowerCase(),
+        name: t.name,
+        description: t.description,
+      }),
+    );
+
     try {
-      return await this.categoriesRepository.save(entity);
+      return await this.categoriesRepository.saveWithTranslations(
+        entity,
+        upserts,
+      );
     } catch (error) {
+      if (this.isUniqueViolationOn(error, TRANSLATION_LOCALE_UNIQUE_CONSTRAINT)) {
+        throw translatableConflictException(
+          'TRANSLATION_LOCALE_DUPLICATE',
+          'validation.duplicate_locale',
+          this.translate('validation.duplicate_locale'),
+        );
+      }
       if (this.isUniqueViolation(error)) {
         throw translatableConflictException(
           'CATEGORY_SLUG_ALREADY_EXISTS',
@@ -258,18 +397,146 @@ export class CategoriesService {
     );
   }
 
-  private toResponse(category: CategoryEntity): CategoryResponseDto {
+  private isUniqueViolationOn(error: unknown, constraint: string): boolean {
+    return (
+      this.isUniqueViolation(error) &&
+      (error as unknown as { constraint?: string }).constraint === constraint
+    );
+  }
+
+  /**
+   * Ch20-B204 — read-path fallback algorithm (applied identically by list,
+   * detail-by-id, detail-by-slug, and single-item after create/update):
+   *   1. translation row for the REQUESTED locale, if it exists and its
+   *      `name` is non-blank -> use it.
+   *   2. else translation row for the FALLBACK locale (I18nConfig.
+   *      fallbackLanguage), if it exists and non-blank -> use it.
+   *   3. else the base CategoryEntity name/description columns (legacy
+   *      rows that predate translations, or the ultimate safety net).
+   * One atomic choice per row: name+description always come from the same
+   * source, never mixed across locales/rows.
+   *
+   * `resolvedLocale` reflects which source won: the requested locale, the
+   * fallback locale, or (for the base-column case) the fallback locale too
+   * — by this module's write-path policy the base column IS the
+   * fallback(`vi`)-locale content (see saveWithTranslationsOrThrow /
+   * the class-level docblock in create()/update() for the write side of
+   * this same policy), so treating "no translation row" as "fallback
+   * locale, sourced from the base column" is consistent, not a third case.
+   */
+  private resolveLocalizedFields(
+    category: CategoryEntity,
+    translationsByLocale: Map<string, CategoryTranslationEntity>,
+    requestedLocale: string,
+    fallbackLocale: string,
+  ): { name: string; description: string | null; resolvedLocale: string } {
+    const requested = translationsByLocale.get(requestedLocale);
+    if (requested && requested.name.trim() !== '') {
+      return {
+        name: requested.name,
+        description: requested.description,
+        resolvedLocale: requestedLocale,
+      };
+    }
+
+    const fallback = translationsByLocale.get(fallbackLocale);
+    if (fallback && fallback.name.trim() !== '') {
+      return {
+        name: fallback.name,
+        description: fallback.description,
+        resolvedLocale: fallbackLocale,
+      };
+    }
+
     return {
-      id: category.id,
-      parentId: category.parentId,
       name: category.name,
-      slug: category.slug,
       description: category.description,
-      imageUrl: category.imageUrl,
-      displayOrder: category.displayOrder,
-      isActive: category.isActive,
-      createdAt: category.createdAt,
-      updatedAt: category.updatedAt,
+      resolvedLocale: fallbackLocale,
     };
+  }
+
+  /**
+   * Normalizes the current request's raw locale string (from I18nContext,
+   * itself resolved by nestjs-i18n's `?lang=` / Accept-Language resolvers)
+   * against the configured content-locale allowlist. Never trusts the raw
+   * string beyond using it as a lookup key: an unsupported/garbage locale
+   * (or none at all) always falls back to `I18nConfig.fallbackLanguage`.
+   * Also tries the bare language part of a region-qualified tag (e.g.
+   * `en-US` -> `en`) before giving up, mirroring nestjs-i18n's own
+   * resolution behavior for the UI-string layer.
+   */
+  private normalizeLocale(rawLocale: string | undefined): string {
+    const supported = this.i18nConfig.supportedLanguages;
+    if (rawLocale) {
+      const lower = rawLocale.toLowerCase();
+      if (supported.includes(lower)) return lower;
+      const base = lower.split('-')[0];
+      if (supported.includes(base)) return base;
+    }
+    return this.i18nConfig.fallbackLanguage;
+  }
+
+  /**
+   * Batch-localizes a list of categories in O(1) queries regardless of N:
+   * one `findTranslationsByCategoryIds` call (categoryId IN (...) AND
+   * locale IN (requested, fallback)) instead of a per-row lookup. Used by
+   * both `findAllActive` (N=page size) and single-item reads (N=1, via
+   * `toResponseSingle`) so every read path shares the same fallback logic.
+   */
+  private async toResponseList(
+    categories: CategoryEntity[],
+  ): Promise<CategoryResponseDto[]> {
+    if (categories.length === 0) return [];
+
+    const requestedLocale = this.normalizeLocale(I18nContext.current()?.lang);
+    const fallbackLocale = this.i18nConfig.fallbackLanguage;
+    const locales = Array.from(new Set([requestedLocale, fallbackLocale]));
+    const ids = categories.map((c) => c.id);
+
+    const translations =
+      await this.categoriesRepository.findTranslationsByCategoryIds(
+        ids,
+        locales,
+      );
+
+    const byCategoryId = new Map<
+      string,
+      Map<string, CategoryTranslationEntity>
+    >();
+    for (const t of translations) {
+      if (!byCategoryId.has(t.categoryId)) {
+        byCategoryId.set(t.categoryId, new Map());
+      }
+      byCategoryId.get(t.categoryId)!.set(t.locale, t);
+    }
+
+    return categories.map((category) => {
+      const localized = this.resolveLocalizedFields(
+        category,
+        byCategoryId.get(category.id) ?? new Map(),
+        requestedLocale,
+        fallbackLocale,
+      );
+      return {
+        id: category.id,
+        parentId: category.parentId,
+        name: localized.name,
+        slug: category.slug,
+        description: localized.description,
+        imageUrl: category.imageUrl,
+        displayOrder: category.displayOrder,
+        isActive: category.isActive,
+        createdAt: category.createdAt,
+        updatedAt: category.updatedAt,
+        resolvedLocale: localized.resolvedLocale,
+      };
+    });
+  }
+
+  private async toResponseSingle(
+    category: CategoryEntity,
+  ): Promise<CategoryResponseDto> {
+    const [response] = await this.toResponseList([category]);
+    return response;
   }
 }

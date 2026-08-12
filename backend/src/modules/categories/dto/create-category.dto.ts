@@ -1,6 +1,8 @@
 import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsInt,
   IsNotEmpty,
@@ -11,9 +13,11 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { i18nValidationMessage } from 'nestjs-i18n';
 import { slugify } from '../../../common/utils/slug.util';
+import { CategoryTranslationInputDto } from './category-translation-input.dto';
 
 const SLUG_MAX_LENGTH = 255;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -86,4 +90,26 @@ export class CreateCategoryDto {
   @IsOptional()
   @IsBoolean({ message: i18nValidationMessage('validation.is_boolean') })
   isActive?: boolean;
+
+  /**
+   * Ch20-B204 — optional per-locale content translations. `name`/`description`
+   * above keep meaning "the fallback-locale (`vi`) content", written to the
+   * base `CategoryEntity` columns as before; this array is ADDITIONAL
+   * locale-specific rows (e.g. `en`) written to `category_translations`.
+   * `locale` allowlist + no-duplicate-locale checks happen in
+   * CategoriesService (need runtime config / cross-item context) — see
+   * CategoryTranslationInputDto's docblock for why they aren't decorators
+   * here.
+   */
+  @ApiPropertyOptional({
+    type: [CategoryTranslationInputDto],
+    description:
+      'Bản dịch bổ sung theo ngôn ngữ (tùy chọn); name/description ở trên luôn là nội dung ngôn ngữ mặc định (vi)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => CategoryTranslationInputDto)
+  translations?: CategoryTranslationInputDto[];
 }
