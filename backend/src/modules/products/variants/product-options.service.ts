@@ -151,6 +151,18 @@ export class ProductOptionsService {
     return this.listOptionsForProduct(productId);
   }
 
+  /** Admin-facing list: same data as listOptionsForProduct, but with an
+   * explicit product-existence/ownership guard first (404 for a missing or
+   * soft-deleted product), mirroring createOption/addValue's
+   * getManageableOrThrow call. Reachable for an inactive product, unlike
+   * the public listOptions() above. */
+  async listOptionsForAdmin(
+    productId: string,
+  ): Promise<ProductOptionResponseDto[]> {
+    await this.productsService.getManageableOrThrow(productId);
+    return this.listOptionsForProduct(productId);
+  }
+
   /** Used internally by ProductVariantsService — bypasses the public
    * isActive check since variant creation is an admin-only operation on
    * products that may still be inactive. */

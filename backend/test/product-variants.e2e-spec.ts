@@ -290,6 +290,55 @@ describe('Product Options / Variants / Attributes (e2e)', () => {
     });
   });
 
+  describe('GET /api/v1/products/:productId/options/admin', () => {
+    it('ADMIN can list options for an INACTIVE product (public route 404s for the same product)', async () => {
+      const token = await getAdminToken();
+      const product = await createProduct(token, { isActive: false });
+      await createOption(token, product.id, 'Màu sắc', ['Đỏ', 'Xanh']);
+
+      const adminRes = await request(server())
+        .get(`/api/v1/products/${product.id}/options/admin`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(adminRes.status).toBe(200);
+      expect(adminRes.body).toHaveLength(1);
+      expect(adminRes.body[0].values).toHaveLength(2);
+
+      const publicRes = await request(server()).get(
+        `/api/v1/products/${product.id}/options`,
+      );
+      expect(publicRes.status).toBe(404);
+    });
+
+    it('Guest is denied (401)', async () => {
+      const token = await getAdminToken();
+      const product = await createProduct(token);
+      const res = await request(server()).get(
+        `/api/v1/products/${product.id}/options/admin`,
+      );
+      expect(res.status).toBe(401);
+    });
+
+    it('Customer is denied (403)', async () => {
+      const token = await getAdminToken();
+      const product = await createProduct(token);
+      const customerToken = await getCustomerToken();
+      const res = await request(server())
+        .get(`/api/v1/products/${product.id}/options/admin`)
+        .set('Authorization', `Bearer ${customerToken}`);
+      expect(res.status).toBe(403);
+    });
+
+    it('404s for a nonexistent product', async () => {
+      const token = await getAdminToken();
+      const res = await request(server())
+        .get(
+          '/api/v1/products/11111111-1111-1111-1111-111111111111/options/admin',
+        )
+        .set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(404);
+    });
+  });
+
   // ---------------------------------------------------------------------
   // Variants (Bài 93-94)
   // ---------------------------------------------------------------------
@@ -615,6 +664,70 @@ describe('Product Options / Variants / Attributes (e2e)', () => {
       const res = await request(server()).get(
         `/api/v1/products/${product.id}/variants`,
       );
+      expect(res.status).toBe(404);
+    });
+  });
+
+  describe('GET /api/v1/products/:productId/variants/admin', () => {
+    async function createVariant(
+      token: string,
+      productId: string,
+      optionValueIds: string[],
+      overrides: Record<string, unknown> = {},
+    ) {
+      return request(server())
+        .post(`/api/v1/products/${productId}/variants`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ sku: unique('SKU'), optionValueIds, ...overrides });
+    }
+
+    it('includes inactive variants for ADMIN (public route excludes them)', async () => {
+      const token = await getAdminToken();
+      const product = await createProduct(token);
+      const color = await createOption(token, product.id, 'Màu sắc', ['Đỏ']);
+      await createVariant(token, product.id, [color.values[0].id], {
+        isActive: false,
+      });
+
+      const adminRes = await request(server())
+        .get(`/api/v1/products/${product.id}/variants/admin`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(adminRes.status).toBe(200);
+      expect(adminRes.body).toHaveLength(1);
+      expect(adminRes.body[0].isActive).toBe(false);
+
+      const publicRes = await request(server()).get(
+        `/api/v1/products/${product.id}/variants`,
+      );
+      expect(publicRes.body).toEqual([]);
+    });
+
+    it('Guest is denied (401)', async () => {
+      const token = await getAdminToken();
+      const product = await createProduct(token);
+      const res = await request(server()).get(
+        `/api/v1/products/${product.id}/variants/admin`,
+      );
+      expect(res.status).toBe(401);
+    });
+
+    it('Customer is denied (403)', async () => {
+      const token = await getAdminToken();
+      const product = await createProduct(token);
+      const customerToken = await getCustomerToken();
+      const res = await request(server())
+        .get(`/api/v1/products/${product.id}/variants/admin`)
+        .set('Authorization', `Bearer ${customerToken}`);
+      expect(res.status).toBe(403);
+    });
+
+    it('404s for a nonexistent product', async () => {
+      const token = await getAdminToken();
+      const res = await request(server())
+        .get(
+          '/api/v1/products/11111111-1111-1111-1111-111111111111/variants/admin',
+        )
+        .set('Authorization', `Bearer ${token}`);
       expect(res.status).toBe(404);
     });
   });

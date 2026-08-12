@@ -64,6 +64,21 @@ export class ProductVariantsController {
   }
 
   @AdminOnly()
+  @Get('admin')
+  @ApiOperation({
+    summary:
+      'Lấy toàn bộ biến thể của sản phẩm, kể cả biến thể inactive (ADMIN)',
+  })
+  @ApiParam({ name: 'productId', format: 'uuid' })
+  @ApiResponse({ status: 200, type: [ProductVariantResponseDto] })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy sản phẩm' })
+  listForAdmin(
+    @Param('productId', ParseUUIDPipe) productId: string,
+  ): Promise<ProductVariantResponseDto[]> {
+    return this.variantsService.listVariantsForAdmin(productId);
+  }
+
+  @AdminOnly()
   @Patch(':variantId')
   @ApiOperation({
     summary:

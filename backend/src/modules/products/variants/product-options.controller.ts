@@ -77,4 +77,19 @@ export class ProductOptionsController {
   ): Promise<ProductOptionResponseDto[]> {
     return this.optionsService.listOptions(productId);
   }
+
+  @AdminOnly()
+  @Get('admin')
+  @ApiOperation({
+    summary:
+      'Lấy danh sách option (kèm value) của sản phẩm, kể cả sản phẩm inactive (ADMIN)',
+  })
+  @ApiParam({ name: 'productId', format: 'uuid' })
+  @ApiResponse({ status: 200, type: [ProductOptionResponseDto] })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy sản phẩm' })
+  listForAdmin(
+    @Param('productId', ParseUUIDPipe) productId: string,
+  ): Promise<ProductOptionResponseDto[]> {
+    return this.optionsService.listOptionsForAdmin(productId);
+  }
 }

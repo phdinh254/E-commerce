@@ -303,6 +303,36 @@ describe('ProductVariantsService', () => {
     });
   });
 
+  describe('listVariantsForAdmin', () => {
+    it('includes inactive variants (unlike the public list)', async () => {
+      variantsRepository.findManyWithOptionValues.mockResolvedValue([
+        { variant: buildVariant({ isActive: false }), optionValues: [] },
+      ]);
+
+      const result = await service.listVariantsForAdmin('prod-1');
+
+      expect(result).toHaveLength(1);
+      expect(result[0].isActive).toBe(false);
+      expect(variantsRepository.findManyWithOptionValues).toHaveBeenCalledWith(
+        'prod-1',
+        false,
+      );
+    });
+
+    it('404s for a nonexistent/soft-deleted product', async () => {
+      productsService.getManageableOrThrow.mockRejectedValue(
+        new NotFoundException(),
+      );
+
+      await expect(service.listVariantsForAdmin('missing')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(
+        variantsRepository.findManyWithOptionValues,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getAuditLogs', () => {
     it('throws 404 when the variant does not belong to this product', async () => {
       variantsRepository.findById.mockResolvedValue(

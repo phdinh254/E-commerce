@@ -247,6 +247,37 @@ describe('ProductOptionsService', () => {
     });
   });
 
+  describe('listOptionsForAdmin', () => {
+    it('works for an INACTIVE product, unlike the public listOptions (which 404s for the same product)', async () => {
+      repository.findByProductId.mockResolvedValue([buildOption()]);
+      repository.findValuesByOptionIds.mockResolvedValue([]);
+      productsService.getPublicOrThrow.mockRejectedValue(
+        new NotFoundException(),
+      );
+
+      const result = await service.listOptionsForAdmin('prod-1');
+      expect(result).toHaveLength(1);
+      expect(productsService.getManageableOrThrow).toHaveBeenCalledWith(
+        'prod-1',
+      );
+
+      await expect(service.listOptions('prod-1')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('404s for a nonexistent/soft-deleted product', async () => {
+      productsService.getManageableOrThrow.mockRejectedValue(
+        new NotFoundException(),
+      );
+
+      await expect(service.listOptionsForAdmin('missing')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(repository.findByProductId).not.toHaveBeenCalled();
+    });
+  });
+
   describe('content translations (Ch20-B206)', () => {
     it('rejects an unsupported locale in an option translations item', async () => {
       await expect(
