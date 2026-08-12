@@ -1060,6 +1060,79 @@ describe('Product Options / Variants / Attributes (e2e)', () => {
   // ProductAttribute (Bài 98)
   // ---------------------------------------------------------------------
   describe('Product attributes', () => {
+    describe('GET /api/v1/products/:productId/attributes/admin (Ch22)', () => {
+      it('Guest is denied (401)', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        const res = await request(server()).get(
+          `/api/v1/products/${product.id}/attributes/admin`,
+        );
+        expect(res.status).toBe(401);
+      });
+
+      it('Customer is denied (403)', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token);
+        const customerToken = await getCustomerToken();
+        const res = await request(server())
+          .get(`/api/v1/products/${product.id}/attributes/admin`)
+          .set('Authorization', `Bearer ${customerToken}`);
+        expect(res.status).toBe(403);
+      });
+
+      it('ADMIN sees a hidden (isVisible=false) attribute that the public route omits', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token, { isActive: true });
+        await request(server())
+          .post(`/api/v1/products/${product.id}/attributes`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ name: 'Ẩn', value: 'X', isVisible: false });
+
+        const publicRes = await request(server()).get(
+          `/api/v1/products/${product.id}/attributes`,
+        );
+        expect(publicRes.status).toBe(200);
+        expect((publicRes.body as unknown[]).length).toBe(0);
+
+        const adminRes = await request(server())
+          .get(`/api/v1/products/${product.id}/attributes/admin`)
+          .set('Authorization', `Bearer ${token}`);
+        expect(adminRes.status).toBe(200);
+        expect(adminRes.body).toHaveLength(1);
+        expect(adminRes.body[0].isVisible).toBe(false);
+      });
+
+      it('ADMIN can list attributes of an INACTIVE product; the public route 404s for the same product', async () => {
+        const token = await getAdminToken();
+        const product = await createProduct(token, { isActive: false });
+        await request(server())
+          .post(`/api/v1/products/${product.id}/attributes`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ name: 'Chất liệu', value: 'Cotton' });
+
+        const publicRes = await request(server()).get(
+          `/api/v1/products/${product.id}/attributes`,
+        );
+        expect(publicRes.status).toBe(404);
+
+        const adminRes = await request(server())
+          .get(`/api/v1/products/${product.id}/attributes/admin`)
+          .set('Authorization', `Bearer ${token}`);
+        expect(adminRes.status).toBe(200);
+        expect(adminRes.body).toHaveLength(1);
+      });
+
+      it('404s for a nonexistent product', async () => {
+        const token = await getAdminToken();
+        const res = await request(server())
+          .get(
+            '/api/v1/products/11111111-1111-1111-1111-111111111111/attributes/admin',
+          )
+          .set('Authorization', `Bearer ${token}`);
+        expect(res.status).toBe(404);
+      });
+    });
+
     it('ADMIN creates an attribute', async () => {
       const token = await getAdminToken();
       const product = await createProduct(token);

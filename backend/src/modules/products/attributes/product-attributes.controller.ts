@@ -59,6 +59,23 @@ export class ProductAttributesController {
     return this.attributesService.listPublic(productId);
   }
 
+  // Ch22 — this controller has no `GET :attributeId`-style route, so a
+  // literal `admin` segment here cannot be shadowed/confused with a param.
+  @AdminOnly()
+  @Get('admin')
+  @ApiOperation({
+    summary:
+      'Danh sách toàn bộ thuộc tính (kể cả isVisible=false) của sản phẩm, kể cả Product inactive (ADMIN)',
+  })
+  @ApiParam({ name: 'productId', format: 'uuid' })
+  @ApiResponse({ status: 200, type: [ProductAttributeResponseDto] })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy sản phẩm' })
+  listForAdmin(
+    @Param('productId', ParseUUIDPipe) productId: string,
+  ): Promise<ProductAttributeResponseDto[]> {
+    return this.attributesService.listForAdmin(productId);
+  }
+
   @AdminOnly()
   @Patch(':attributeId')
   @ApiOperation({ summary: 'Cập nhật thuộc tính (ADMIN)' })
