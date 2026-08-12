@@ -7,10 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { QueryFailedError } from 'typeorm';
 import { I18nContext, I18nService } from 'nestjs-i18n';
 import { CategoriesService } from './categories.service';
-import {
-  CategoriesRepository,
-  CategoryTranslationUpsertInput,
-} from './categories.repository';
+import { CategoriesRepository } from './categories.repository';
 import { CategoryEntity } from './entities/category.entity';
 import { CategoryTranslationEntity } from './entities/category-translation.entity';
 
@@ -107,9 +104,8 @@ describe('CategoriesService', () => {
       softDelete: jest.fn(),
       findTranslationsByCategoryIds: jest.fn().mockResolvedValue([]),
       findTranslationsByCategoryId: jest.fn().mockResolvedValue([]),
-      saveWithTranslations: jest.fn(
-        (entity: CategoryEntity, _translations: CategoryTranslationUpsertInput[]) =>
-          Promise.resolve(buildCategory(entity)),
+      saveWithTranslations: jest.fn((entity: CategoryEntity) =>
+        Promise.resolve(buildCategory(entity)),
       ),
       findByIds: jest.fn().mockResolvedValue([]),
     };
@@ -125,7 +121,7 @@ describe('CategoriesService', () => {
     it('trims name and generates slug from it when slug is omitted', async () => {
       const result = await service.create({
         name: '  Điện thoại  ',
-      } as never);
+      });
 
       expect(result.name).toBe('Điện thoại');
       expect(result.slug).toBe('dien-thoai');
@@ -135,13 +131,13 @@ describe('CategoriesService', () => {
       const result = await service.create({
         name: 'Điện thoại',
         slug: 'custom-slug',
-      } as never);
+      });
 
       expect(result.slug).toBe('custom-slug');
     });
 
     it('rejects when name produces an empty slug and none was supplied', async () => {
-      await expect(service.create({ name: '!!!' } as never)).rejects.toThrow(
+      await expect(service.create({ name: '!!!' })).rejects.toThrow(
         BadRequestException,
       );
       expect(repository.saveWithTranslations).not.toHaveBeenCalled();
@@ -151,7 +147,7 @@ describe('CategoriesService', () => {
       repository.findById.mockResolvedValue(null);
 
       await expect(
-        service.create({ name: 'Con', parentId: 'missing-parent' } as never),
+        service.create({ name: 'Con', parentId: 'missing-parent' }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -160,9 +156,9 @@ describe('CategoriesService', () => {
         buildUniqueViolation('UQ_categories_slug_lower'),
       );
 
-      await expect(
-        service.create({ name: 'Trùng' } as never),
-      ).rejects.toThrow(ConflictException);
+      await expect(service.create({ name: 'Trùng' })).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('rejects a translations item with a duplicate locale (409)', async () => {
@@ -173,7 +169,7 @@ describe('CategoriesService', () => {
             { locale: 'en', name: 'Phones' },
             { locale: 'en', name: 'Phones 2' },
           ],
-        } as never),
+        }),
       ).rejects.toThrow(ConflictException);
       expect(repository.saveWithTranslations).not.toHaveBeenCalled();
     });
@@ -183,7 +179,7 @@ describe('CategoriesService', () => {
         service.create({
           name: 'Điện thoại',
           translations: [{ locale: 'fr', name: 'Téléphones' }],
-        } as never),
+        }),
       ).rejects.toThrow(BadRequestException);
       expect(repository.saveWithTranslations).not.toHaveBeenCalled();
     });
@@ -193,7 +189,7 @@ describe('CategoriesService', () => {
         service.create({
           name: 'Điện thoại',
           translations: [{ locale: 'en', description: 'only desc' }],
-        } as never),
+        }),
       ).rejects.toThrow(BadRequestException);
       expect(repository.saveWithTranslations).not.toHaveBeenCalled();
     });
@@ -207,9 +203,10 @@ describe('CategoriesService', () => {
         service.create({
           name: 'Điện thoại',
           translations: [{ locale: 'en', name: 'Phones' }],
-        } as never),
+        }),
       ).rejects.toMatchObject({
         status: 409,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- expect.objectContaining(...) types as `any`
         response: expect.objectContaining({
           code: 'TRANSLATION_LOCALE_DUPLICATE',
         }),
@@ -245,7 +242,7 @@ describe('CategoriesService', () => {
 
       const result = await service.update('cat-1', {
         name: 'Điện thoại di động',
-      } as never);
+      });
 
       expect(result.name).toBe('Điện thoại di động');
       expect(result.slug).toBe('dien-thoai');
@@ -253,15 +250,15 @@ describe('CategoriesService', () => {
 
     it('throws 404 when updating a non-existent category', async () => {
       repository.findById.mockResolvedValue(null);
-      await expect(
-        service.update('missing', { name: 'X' } as never),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.update('missing', { name: 'X' })).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('rejects setting a category as its own parent', async () => {
       repository.findById.mockResolvedValue(buildCategory());
       await expect(
-        service.update('cat-1', { parentId: 'cat-1' } as never),
+        service.update('cat-1', { parentId: 'cat-1' }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -272,7 +269,7 @@ describe('CategoriesService', () => {
       repository.findParentChain.mockResolvedValue(['cat-2', 'cat-1']);
 
       await expect(
-        service.update('cat-1', { parentId: 'cat-2' } as never),
+        service.update('cat-1', { parentId: 'cat-2' }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -283,7 +280,7 @@ describe('CategoriesService', () => {
       );
 
       await expect(
-        service.update('cat-1', { slug: 'trung-slug' } as never),
+        service.update('cat-1', { slug: 'trung-slug' }),
       ).rejects.toThrow(ConflictException);
     });
 
@@ -295,7 +292,7 @@ describe('CategoriesService', () => {
 
       await service.update('cat-1', {
         translations: [{ locale: 'en', description: 'Updated desc only' }],
-      } as never);
+      });
 
       expect(repository.saveWithTranslations).toHaveBeenCalledWith(
         expect.anything(),
@@ -310,7 +307,7 @@ describe('CategoriesService', () => {
       await expect(
         service.update('cat-1', {
           translations: [{ locale: 'en', description: 'only desc' }],
-        } as never),
+        }),
       ).rejects.toThrow(BadRequestException);
       expect(repository.saveWithTranslations).not.toHaveBeenCalled();
     });
@@ -329,7 +326,7 @@ describe('CategoriesService', () => {
         service.update('cat-1', {
           name: 'Sẽ không được lưu',
           translations: [{ locale: 'en', name: 'Will not persist either' }],
-        } as never),
+        }),
       ).rejects.toThrow('boom');
     });
   });
@@ -411,9 +408,7 @@ describe('CategoriesService', () => {
         sortOrder: 'ASC',
       } as never);
 
-      expect(repository.findTranslationsByCategoryIds).toHaveBeenCalledTimes(
-        1,
-      );
+      expect(repository.findTranslationsByCategoryIds).toHaveBeenCalledTimes(1);
       const [ids] = repository.findTranslationsByCategoryIds.mock.calls[0];
       expect(ids).toHaveLength(12);
     });
@@ -539,9 +534,7 @@ describe('CategoriesService', () => {
       await service.findRefsForLocale(ids, 'en');
 
       expect(repository.findByIds).toHaveBeenCalledTimes(1);
-      expect(repository.findTranslationsByCategoryIds).toHaveBeenCalledTimes(
-        1,
-      );
+      expect(repository.findTranslationsByCategoryIds).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -311,7 +311,9 @@ describe('Products content i18n (e2e)', () => {
       const categoryId = await createCategory(token);
       await createProduct(token, categoryId, {
         name: 'Từ khóa tiếng Việt riêng biệt',
-        translations: [{ locale: 'en', name: 'Completely different english text' }],
+        translations: [
+          { locale: 'en', name: 'Completely different english text' },
+        ],
       });
 
       // Searching for a substring that only exists in the EN translation,

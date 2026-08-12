@@ -172,7 +172,10 @@ export class CategoriesService {
     ids: string[],
     requestedLocale: string,
   ): Promise<Map<string, { id: string; name: string; slug: string }>> {
-    const result = new Map<string, { id: string; name: string; slug: string }>();
+    const result = new Map<
+      string,
+      { id: string; name: string; slug: string }
+    >();
     if (ids.length === 0) return result;
 
     const categories = await this.categoriesRepository.findByIds(ids);
@@ -198,7 +201,8 @@ export class CategoriesService {
     for (const category of categories) {
       const localized = this.resolveLocalizedFields(
         category,
-        byCategoryId.get(category.id) ?? new Map(),
+        byCategoryId.get(category.id) ??
+          new Map<string, CategoryTranslationEntity>(),
         requestedLocale,
         fallbackLocale,
       );
@@ -430,7 +434,9 @@ export class CategoriesService {
         upserts,
       );
     } catch (error) {
-      if (this.isUniqueViolationOn(error, TRANSLATION_LOCALE_UNIQUE_CONSTRAINT)) {
+      if (
+        this.isUniqueViolationOn(error, TRANSLATION_LOCALE_UNIQUE_CONSTRAINT)
+      ) {
         throw translatableConflictException(
           'TRANSLATION_LOCALE_DUPLICATE',
           'validation.duplicate_locale',
@@ -458,7 +464,7 @@ export class CategoriesService {
   private isUniqueViolationOn(error: unknown, constraint: string): boolean {
     return (
       this.isUniqueViolation(error) &&
-      (error as unknown as { constraint?: string }).constraint === constraint
+      (error as { constraint?: string }).constraint === constraint
     );
   }
 
@@ -571,7 +577,8 @@ export class CategoriesService {
     return categories.map((category) => {
       const localized = this.resolveLocalizedFields(
         category,
-        byCategoryId.get(category.id) ?? new Map(),
+        byCategoryId.get(category.id) ??
+          new Map<string, CategoryTranslationEntity>(),
         requestedLocale,
         fallbackLocale,
       );

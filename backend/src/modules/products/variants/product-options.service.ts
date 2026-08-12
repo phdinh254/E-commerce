@@ -467,7 +467,8 @@ export class ProductOptionsService {
     return items.map(({ option, values }) => {
       const localizedOption = this.resolveOptionName(
         option,
-        optionTByOption.get(option.id) ?? new Map(),
+        optionTByOption.get(option.id) ??
+          new Map<string, ProductOptionTranslationEntity>(),
         requestedLocale,
         fallbackLocale,
       );
@@ -488,7 +489,8 @@ export class ProductOptionsService {
           .map((v) => {
             const localizedValue = this.resolveValueContent(
               v,
-              valueTByValue.get(v.id) ?? new Map(),
+              valueTByValue.get(v.id) ??
+                new Map<string, ProductOptionValueTranslationEntity>(),
               requestedLocale,
               fallbackLocale,
             );
@@ -542,7 +544,8 @@ export class ProductOptionsService {
     return values.map((v) => {
       const localized = this.resolveValueContent(
         v,
-        byValue.get(v.id) ?? new Map(),
+        byValue.get(v.id) ??
+          new Map<string, ProductOptionValueTranslationEntity>(),
         requestedLocale,
         fallbackLocale,
       );

@@ -378,7 +378,8 @@ export class ProductAttributesService {
     return attributes.map((attribute) => {
       const localized = this.resolveLocalizedFields(
         attribute,
-        byAttributeId.get(attribute.id) ?? new Map(),
+        byAttributeId.get(attribute.id) ??
+          new Map<string, ProductAttributeTranslationEntity>(),
         requestedLocale,
         fallbackLocale,
       );

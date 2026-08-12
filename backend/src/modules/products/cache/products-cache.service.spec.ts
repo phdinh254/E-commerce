@@ -212,7 +212,10 @@ describe('ProductsCacheService', () => {
         meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
       };
       redis.get.mockResolvedValue(
-        JSON.stringify({ schemaVersion: PRODUCT_CACHE_SCHEMA_VERSION, payload }),
+        JSON.stringify({
+          schemaVersion: PRODUCT_CACHE_SCHEMA_VERSION,
+          payload,
+        }),
       );
       const result = await service.getSearch('some-key');
       expect(result).toEqual(payload);

@@ -459,7 +459,9 @@ export class ProductsService {
         upserts,
       );
     } catch (error) {
-      if (this.isUniqueViolationOn(error, TRANSLATION_LOCALE_UNIQUE_CONSTRAINT)) {
+      if (
+        this.isUniqueViolationOn(error, TRANSLATION_LOCALE_UNIQUE_CONSTRAINT)
+      ) {
         throw translatableConflictException(
           'TRANSLATION_LOCALE_DUPLICATE',
           'validation.duplicate_locale',
@@ -487,7 +489,7 @@ export class ProductsService {
   private isUniqueViolationOn(error: unknown, constraint: string): boolean {
     return (
       this.isUniqueViolation(error) &&
-      (error as unknown as { constraint?: string }).constraint === constraint
+      (error as { constraint?: string }).constraint === constraint
     );
   }
 
@@ -599,7 +601,8 @@ export class ProductsService {
     return products.map((product) => {
       const localized = this.resolveLocalizedFields(
         product,
-        byProductId.get(product.id) ?? new Map(),
+        byProductId.get(product.id) ??
+          new Map<string, ProductTranslationEntity>(),
         requestedLocale,
         fallbackLocale,
       );

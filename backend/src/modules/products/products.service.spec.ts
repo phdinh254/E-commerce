@@ -7,10 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { QueryFailedError } from 'typeorm';
 import { I18nContext, I18nService } from 'nestjs-i18n';
 import { ProductsService } from './products.service';
-import {
-  ProductsRepository,
-  ProductTranslationUpsertInput,
-} from './products.repository';
+import { ProductsRepository } from './products.repository';
 import { ProductEntity } from './entities/product.entity';
 import { ProductTranslationEntity } from './entities/product-translation.entity';
 import { CategoriesService } from '../categories/categories.service';
@@ -130,9 +127,8 @@ describe('ProductsService', () => {
       softDelete: jest.fn(),
       findTranslationsByProductIds: jest.fn().mockResolvedValue([]),
       findTranslationsByProductId: jest.fn().mockResolvedValue([]),
-      saveWithTranslations: jest.fn(
-        (entity: ProductEntity, _translations: ProductTranslationUpsertInput[]) =>
-          Promise.resolve(buildProduct(entity)),
+      saveWithTranslations: jest.fn((entity: ProductEntity) =>
+        Promise.resolve(buildProduct(entity)),
       ),
     };
     categoriesService = {
@@ -168,7 +164,7 @@ describe('ProductsService', () => {
         sku: 'ATN-001',
         price: 100000,
         categoryId: 'cat-1',
-      } as never);
+      });
 
       expect(result.name).toBe('Áo thun nam');
       expect(result.slug).toBe('ao-thun-nam');
@@ -184,7 +180,7 @@ describe('ProductsService', () => {
           sku: 'SKU-1',
           price: 1000,
           categoryId: 'missing-cat',
-        } as never),
+        }),
       ).rejects.toThrow(BadRequestException);
       expect(repository.saveWithTranslations).not.toHaveBeenCalled();
     });
@@ -197,7 +193,7 @@ describe('ProductsService', () => {
           sku: 'SKU-1',
           price: 1000,
           categoryId: 'cat-1',
-        } as never),
+        }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -213,7 +209,7 @@ describe('ProductsService', () => {
           sku: 'SKU-DUP',
           price: 1000,
           categoryId: 'cat-1',
-        } as never),
+        }),
       ).rejects.toThrow(ConflictException);
     });
 
@@ -229,7 +225,7 @@ describe('ProductsService', () => {
             { locale: 'en', name: 'A' },
             { locale: 'en', name: 'B' },
           ],
-        } as never),
+        }),
       ).rejects.toThrow(ConflictException);
       expect(repository.saveWithTranslations).not.toHaveBeenCalled();
     });
@@ -243,7 +239,7 @@ describe('ProductsService', () => {
           price: 1000,
           categoryId: 'cat-1',
           translations: [{ locale: 'fr', name: 'T-shirt' }],
-        } as never),
+        }),
       ).rejects.toThrow(BadRequestException);
       expect(repository.saveWithTranslations).not.toHaveBeenCalled();
     });
@@ -257,7 +253,7 @@ describe('ProductsService', () => {
           price: 1000,
           categoryId: 'cat-1',
           translations: [{ locale: 'en', description: 'only desc' }],
-        } as never),
+        }),
       ).rejects.toThrow(BadRequestException);
       expect(repository.saveWithTranslations).not.toHaveBeenCalled();
     });
@@ -275,9 +271,10 @@ describe('ProductsService', () => {
           price: 1000,
           categoryId: 'cat-1',
           translations: [{ locale: 'en', name: 'T-shirt' }],
-        } as never),
+        }),
       ).rejects.toMatchObject({
         status: 409,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- expect.objectContaining(...) types as `any`
         response: expect.objectContaining({
           code: 'TRANSLATION_LOCALE_DUPLICATE',
         }),
@@ -296,7 +293,7 @@ describe('ProductsService', () => {
         price: 1000,
         categoryId: 'cat-1',
         translations: [{ locale: 'en', name: 'T-shirt' }],
-      } as never);
+      });
 
       const [savedEntity] = repository.saveWithTranslations.mock.calls[0];
       expect(savedEntity.sku).toBe('SKU-1');
@@ -335,7 +332,7 @@ describe('ProductsService', () => {
 
       const result = await service.update('prod-1', {
         name: 'Áo thun nam mới',
-      } as never);
+      });
 
       expect(result.name).toBe('Áo thun nam mới');
       expect(result.slug).toBe('ao-thun-nam');
@@ -343,7 +340,7 @@ describe('ProductsService', () => {
 
     it('throws 404 when updating a non-existent product', async () => {
       repository.findById.mockResolvedValue(null);
-      await expect(service.update('missing', { name: 'X' } as never)).rejects.toThrow(
+      await expect(service.update('missing', { name: 'X' })).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -353,7 +350,7 @@ describe('ProductsService', () => {
       categoriesService.findRef.mockResolvedValue(null);
 
       await expect(
-        service.update('prod-1', { categoryId: 'missing-cat' } as never),
+        service.update('prod-1', { categoryId: 'missing-cat' }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -364,7 +361,7 @@ describe('ProductsService', () => {
       );
 
       await expect(
-        service.update('prod-1', { slug: 'trung-slug' } as never),
+        service.update('prod-1', { slug: 'trung-slug' }),
       ).rejects.toThrow(ConflictException);
     });
 
@@ -375,8 +372,10 @@ describe('ProductsService', () => {
       ]);
 
       await service.update('prod-1', {
-        translations: [{ locale: 'en', shortDescription: 'Updated short desc' }],
-      } as never);
+        translations: [
+          { locale: 'en', shortDescription: 'Updated short desc' },
+        ],
+      });
 
       expect(repository.saveWithTranslations).toHaveBeenCalledWith(
         expect.anything(),
@@ -398,7 +397,7 @@ describe('ProductsService', () => {
       await expect(
         service.update('prod-1', {
           translations: [{ locale: 'en', description: 'only desc' }],
-        } as never),
+        }),
       ).rejects.toThrow(BadRequestException);
       expect(repository.saveWithTranslations).not.toHaveBeenCalled();
     });
@@ -414,7 +413,7 @@ describe('ProductsService', () => {
         service.update('prod-1', {
           name: 'Sẽ không được lưu',
           translations: [{ locale: 'en', name: 'Will not persist either' }],
-        } as never),
+        }),
       ).rejects.toThrow('boom');
     });
   });
@@ -658,7 +657,7 @@ describe('ProductsService', () => {
         sku: 'SKU-A',
         price: 1000,
         categoryId: 'cat-1',
-      } as never);
+      });
       expect(cacheService.invalidateSearch).toHaveBeenCalledTimes(1);
       expect(cacheService.invalidateFeatured).not.toHaveBeenCalled();
 
@@ -668,7 +667,7 @@ describe('ProductsService', () => {
         price: 1000,
         categoryId: 'cat-1',
         isFeatured: true,
-      } as never);
+      });
       expect(cacheService.invalidateSearch).toHaveBeenCalledTimes(2);
       expect(cacheService.invalidateFeatured).toHaveBeenCalledTimes(1);
     });
@@ -678,7 +677,7 @@ describe('ProductsService', () => {
         buildProduct({ isFeatured: false }),
       );
 
-      await service.update('prod-1', { isFeatured: true } as never);
+      await service.update('prod-1', { isFeatured: true });
       expect(cacheService.invalidateSearch).toHaveBeenCalledTimes(1);
       expect(cacheService.invalidateFeatured).toHaveBeenCalledTimes(1);
     });
@@ -686,7 +685,7 @@ describe('ProductsService', () => {
     it('update() invalidates featured when a displayed field of an already-featured product changes', async () => {
       repository.findById.mockResolvedValue(buildProduct({ isFeatured: true }));
 
-      await service.update('prod-1', { price: 50000 } as never);
+      await service.update('prod-1', { price: 50000 });
       expect(cacheService.invalidateFeatured).toHaveBeenCalledTimes(1);
     });
 
@@ -695,7 +694,7 @@ describe('ProductsService', () => {
         buildProduct({ isFeatured: false }),
       );
 
-      await service.update('prod-1', { description: 'mô tả mới' } as never);
+      await service.update('prod-1', { description: 'mô tả mới' });
       expect(cacheService.invalidateSearch).toHaveBeenCalledTimes(1);
       expect(cacheService.invalidateFeatured).not.toHaveBeenCalled();
     });
@@ -706,7 +705,7 @@ describe('ProductsService', () => {
 
       await service.update('prod-1', {
         translations: [{ locale: 'en', name: 'New EN name' }],
-      } as never);
+      });
       expect(cacheService.invalidateFeatured).toHaveBeenCalledTimes(1);
     });
 
