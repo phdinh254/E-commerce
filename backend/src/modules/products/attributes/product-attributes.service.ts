@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 import { ProductAttributesRepository } from './product-attributes.repository';
 import { CreateProductAttributeDto } from './dto/create-product-attribute.dto';
@@ -12,6 +7,10 @@ import { ProductAttributeResponseDto } from './dto/product-attribute-response.dt
 import { ProductAttributeEntity } from './entities/product-attribute.entity';
 import { normalizeLabel } from '../../../common/utils/normalize-label.util';
 import { ProductsService } from '../products.service';
+import {
+  translatableConflictException,
+  translatableNotFoundException,
+} from '../../../common/exceptions/translatable-http-exceptions';
 
 const POSTGRES_UNIQUE_VIOLATION = '23505';
 
@@ -120,10 +119,11 @@ export class ProductAttributesService {
   ): Promise<ProductAttributeEntity> {
     const attribute = await this.attributesRepository.findById(attributeId);
     if (!attribute || attribute.productId !== productId) {
-      throw new NotFoundException({
-        code: 'PRODUCT_ATTRIBUTE_NOT_FOUND',
-        message: 'Không tìm thấy thuộc tính của sản phẩm này',
-      });
+      throw translatableNotFoundException(
+        'PRODUCT_ATTRIBUTE_NOT_FOUND',
+        'products.errors.attribute_not_found',
+        'Không tìm thấy thuộc tính của sản phẩm này',
+      );
     }
     return attribute;
   }
@@ -135,10 +135,11 @@ export class ProductAttributesService {
       return await this.attributesRepository.save(entity);
     } catch (error) {
       if (this.isUniqueViolation(error)) {
-        throw new ConflictException({
-          code: 'PRODUCT_ATTRIBUTE_NAME_ALREADY_EXISTS',
-          message: 'Tên thuộc tính đã tồn tại trong sản phẩm này',
-        });
+        throw translatableConflictException(
+          'PRODUCT_ATTRIBUTE_NAME_ALREADY_EXISTS',
+          'products.errors.attribute_already_exists',
+          'Tên thuộc tính đã tồn tại trong sản phẩm này',
+        );
       }
       throw error;
     }

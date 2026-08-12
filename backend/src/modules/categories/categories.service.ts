@@ -1,10 +1,6 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
+import { I18nContext, I18nService } from 'nestjs-i18n';
 import { CategoriesRepository } from './categories.repository';
 import { CategoryEntity } from './entities/category.entity';
 import { CreateCategoryDto } from './dto/create-category.dto';
@@ -15,12 +11,35 @@ import {
   PaginatedCategoryResponseDto,
 } from './dto/category-response.dto';
 import { slugify } from '../../common/utils/slug.util';
+import {
+  translatableBadRequestException,
+  translatableConflictException,
+  translatableNotFoundException,
+} from '../../common/exceptions/translatable-http-exceptions';
 
 const POSTGRES_UNIQUE_VIOLATION = '23505';
 
 @Injectable()
 export class CategoriesService {
-  constructor(private readonly categoriesRepository: CategoriesRepository) {}
+  constructor(
+    private readonly categoriesRepository: CategoriesRepository,
+    private readonly i18n: I18nService,
+  ) {}
+
+  /**
+   * Ch20-B200 — resolves the i18n key against the *current request's*
+   * locale (via I18nContext, populated by nestjs-i18n's middleware) so the
+   * exception's `message` is already correct even before it reaches
+   * GlobalExceptionFilter (which independently re-resolves the same key —
+   * see that file's docblock for why: it must also cover exceptions thrown
+   * by services that don't inject I18nService directly).
+   */
+  private translate(key: string, args?: Record<string, unknown>): string {
+    return this.i18n.translate(key, {
+      lang: I18nContext.current()?.lang,
+      args,
+    });
+  }
 
   async create(dto: CreateCategoryDto): Promise<CategoryResponseDto> {
     const name = dto.name.trim();
@@ -72,10 +91,7 @@ export class CategoriesService {
   async findActiveById(id: string): Promise<CategoryResponseDto> {
     const category = await this.categoriesRepository.findById(id);
     if (!category || !category.isActive) {
-      throw new NotFoundException({
-        code: 'CATEGORY_NOT_FOUND',
-        message: 'Không tìm thấy danh mục',
-      });
+      throw this.notFound();
     }
     return this.toResponse(category);
   }
@@ -83,10 +99,7 @@ export class CategoriesService {
   async findActiveBySlug(slug: string): Promise<CategoryResponseDto> {
     const category = await this.categoriesRepository.findBySlug(slug);
     if (!category || !category.isActive) {
-      throw new NotFoundException({
-        code: 'CATEGORY_NOT_FOUND',
-        message: 'Không tìm thấy danh mục',
-      });
+      throw this.notFound();
     }
     return this.toResponse(category);
   }
@@ -147,11 +160,11 @@ export class CategoriesService {
 
     const childrenCount = await this.categoriesRepository.countChildren(id);
     if (childrenCount > 0) {
-      throw new ConflictException({
-        code: 'CATEGORY_HAS_CHILDREN',
-        message:
-          'Không thể xóa danh mục còn danh mục con. Hãy xóa hoặc chuyển danh mục con trước.',
-      });
+      throw translatableConflictException(
+        'CATEGORY_HAS_CHILDREN',
+        'categories.errors.has_children',
+        this.translate('categories.errors.has_children'),
+      );
     }
 
     await this.categoriesRepository.softDelete(id);
@@ -160,30 +173,37 @@ export class CategoriesService {
   private async getExistingOrThrow(id: string): Promise<CategoryEntity> {
     const category = await this.categoriesRepository.findById(id);
     if (!category) {
-      throw new NotFoundException({
-        code: 'CATEGORY_NOT_FOUND',
-        message: 'Không tìm thấy danh mục',
-      });
+      throw this.notFound();
     }
     return category;
   }
 
+  private notFound() {
+    return translatableNotFoundException(
+      'CATEGORY_NOT_FOUND',
+      'categories.errors.not_found',
+      this.translate('categories.errors.not_found'),
+    );
+  }
+
   private assertNonEmptySlug(slug: string): void {
     if (!slug) {
-      throw new BadRequestException({
-        code: 'INVALID_SLUG',
-        message: 'Không thể tạo slug hợp lệ từ dữ liệu đã cung cấp',
-      });
+      throw translatableBadRequestException(
+        'INVALID_SLUG',
+        'categories.errors.invalid_slug',
+        this.translate('categories.errors.invalid_slug'),
+      );
     }
   }
 
   private async assertParentExists(parentId: string): Promise<void> {
     const parent = await this.categoriesRepository.findById(parentId);
     if (!parent) {
-      throw new BadRequestException({
-        code: 'PARENT_CATEGORY_NOT_FOUND',
-        message: 'Danh mục cha không tồn tại hoặc đã bị xóa',
-      });
+      throw translatableBadRequestException(
+        'PARENT_CATEGORY_NOT_FOUND',
+        'categories.errors.parent_not_found',
+        this.translate('categories.errors.parent_not_found'),
+      );
     }
   }
 
@@ -195,20 +215,22 @@ export class CategoriesService {
       return;
     }
     if (newParentId === categoryId) {
-      throw new BadRequestException({
-        code: 'CATEGORY_SELF_PARENT',
-        message: 'Danh mục không thể là cha của chính nó',
-      });
+      throw translatableBadRequestException(
+        'CATEGORY_SELF_PARENT',
+        'categories.errors.self_parent',
+        this.translate('categories.errors.self_parent'),
+      );
     }
     await this.assertParentExists(newParentId);
 
     const ancestorChain =
       await this.categoriesRepository.findParentChain(newParentId);
     if (ancestorChain.includes(categoryId)) {
-      throw new BadRequestException({
-        code: 'CATEGORY_PARENT_CYCLE',
-        message: 'Không thể đặt danh mục con làm cha (tạo vòng lặp)',
-      });
+      throw translatableBadRequestException(
+        'CATEGORY_PARENT_CYCLE',
+        'categories.errors.parent_cycle',
+        this.translate('categories.errors.parent_cycle'),
+      );
     }
   }
 
@@ -219,10 +241,11 @@ export class CategoriesService {
       return await this.categoriesRepository.save(entity);
     } catch (error) {
       if (this.isUniqueViolation(error)) {
-        throw new ConflictException({
-          code: 'CATEGORY_SLUG_ALREADY_EXISTS',
-          message: 'Slug danh mục đã tồn tại',
-        });
+        throw translatableConflictException(
+          'CATEGORY_SLUG_ALREADY_EXISTS',
+          'categories.errors.slug_already_exists',
+          this.translate('categories.errors.slug_already_exists'),
+        );
       }
       throw error;
     }

@@ -1,10 +1,6 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
+import { I18nContext, I18nService } from 'nestjs-i18n';
 import { ProductsRepository } from './products.repository';
 import { ProductEntity } from './entities/product.entity';
 import { CreateProductDto } from './dto/create-product.dto';
@@ -20,6 +16,11 @@ import {
 import { slugify } from '../../common/utils/slug.util';
 import { CategoriesService } from '../categories/categories.service';
 import { ProductsCacheService } from './cache/products-cache.service';
+import {
+  translatableBadRequestException,
+  translatableConflictException,
+  translatableNotFoundException,
+} from '../../common/exceptions/translatable-http-exceptions';
 
 const POSTGRES_UNIQUE_VIOLATION = '23505';
 
@@ -40,7 +41,17 @@ export class ProductsService {
     private readonly productsRepository: ProductsRepository,
     private readonly categoriesService: CategoriesService,
     private readonly productsCacheService: ProductsCacheService,
+    private readonly i18n: I18nService,
   ) {}
+
+  /** See CategoriesService.translate() for why this resolves eagerly here
+   * instead of relying solely on GlobalExceptionFilter. */
+  private translate(key: string, args?: Record<string, unknown>): string {
+    return this.i18n.translate(key, {
+      lang: I18nContext.current()?.lang,
+      args,
+    });
+  }
 
   async create(dto: CreateProductDto): Promise<ProductResponseDto> {
     const name = dto.name.trim();
@@ -49,10 +60,11 @@ export class ProductsService {
 
     const category = await this.categoriesService.findRef(dto.categoryId);
     if (!category) {
-      throw new BadRequestException({
-        code: 'CATEGORY_NOT_FOUND',
-        message: 'Danh mục không tồn tại hoặc đã bị xóa',
-      });
+      throw translatableBadRequestException(
+        'CATEGORY_NOT_FOUND',
+        'products.errors.category_not_found',
+        this.translate('products.errors.category_not_found'),
+      );
     }
 
     const entity = this.productsRepository.create({
@@ -90,10 +102,11 @@ export class ProductsService {
       query.maxPrice !== undefined &&
       query.minPrice > query.maxPrice
     ) {
-      throw new BadRequestException({
-        code: 'INVALID_PRICE_RANGE',
-        message: 'minPrice không được lớn hơn maxPrice',
-      });
+      throw translatableBadRequestException(
+        'INVALID_PRICE_RANGE',
+        'products.errors.invalid_price_range',
+        this.translate('products.errors.invalid_price_range'),
+      );
     }
 
     const cacheKey = await this.productsCacheService.buildSearchKey({
@@ -228,10 +241,11 @@ export class ProductsService {
     if (dto.categoryId !== undefined) {
       category = await this.categoriesService.findRef(dto.categoryId);
       if (!category) {
-        throw new BadRequestException({
-          code: 'CATEGORY_NOT_FOUND',
-          message: 'Danh mục không tồn tại hoặc đã bị xóa',
-        });
+        throw translatableBadRequestException(
+          'CATEGORY_NOT_FOUND',
+          'products.errors.category_not_found',
+          this.translate('products.errors.category_not_found'),
+        );
       }
       product.categoryId = dto.categoryId;
     }
@@ -296,18 +310,20 @@ export class ProductsService {
   }
 
   private notFound(): NotFoundException {
-    return new NotFoundException({
-      code: 'PRODUCT_NOT_FOUND',
-      message: 'Không tìm thấy sản phẩm',
-    });
+    return translatableNotFoundException(
+      'PRODUCT_NOT_FOUND',
+      'products.errors.not_found',
+      this.translate('products.errors.not_found'),
+    );
   }
 
   private assertNonEmptySlug(slug: string): void {
     if (!slug) {
-      throw new BadRequestException({
-        code: 'INVALID_SLUG',
-        message: 'Không thể tạo slug hợp lệ từ dữ liệu đã cung cấp',
-      });
+      throw translatableBadRequestException(
+        'INVALID_SLUG',
+        'products.errors.invalid_slug',
+        this.translate('products.errors.invalid_slug'),
+      );
     }
   }
 
@@ -318,10 +334,11 @@ export class ProductsService {
       return await this.productsRepository.save(entity);
     } catch (error) {
       if (this.isUniqueViolation(error)) {
-        throw new ConflictException({
-          code: 'PRODUCT_SLUG_OR_SKU_ALREADY_EXISTS',
-          message: 'Slug hoặc SKU sản phẩm đã tồn tại',
-        });
+        throw translatableConflictException(
+          'PRODUCT_SLUG_OR_SKU_ALREADY_EXISTS',
+          'products.errors.slug_or_sku_already_exists',
+          this.translate('products.errors.slug_or_sku_already_exists'),
+        );
       }
       throw error;
     }

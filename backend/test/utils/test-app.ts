@@ -7,6 +7,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TestingModuleBuilder } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
 import { Logger } from 'nestjs-pino';
+import { i18nValidationErrorFactory } from 'nestjs-i18n';
 import { AppModule } from '../../src/app.module';
 import { GlobalExceptionFilter } from '../../src/common/filters/http-exception.filter';
 import { RequestIdMiddleware } from '../../src/common/middleware/request-id.middleware';
@@ -36,6 +37,11 @@ export async function createTestApp(
       forbidNonWhitelisted: true,
       transform: true,
       transformOptions: { enableImplicitConversion: true },
+      // Ch20-B201 — must mirror main.ts's bootstrap() exactly, otherwise
+      // e2e tests exercise a different validation pipeline than production
+      // and silently miss locale/translation bugs (see i18n-validation
+      // resource-key leakage regression caught during Ch20 review).
+      exceptionFactory: i18nValidationErrorFactory,
     }),
   );
   app.useGlobalFilters(new GlobalExceptionFilter());

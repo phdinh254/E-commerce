@@ -9,6 +9,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { i18nValidationMessage } from 'nestjs-i18n';
 
 const DEFAULT_LIMIT = 5;
 const MAX_LIMIT = 10;
@@ -24,9 +25,11 @@ export class SuggestionQueryDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value,
   )
-  @IsString()
-  @MinLength(2)
-  @MaxLength(MAX_QUERY_LENGTH)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @MinLength(2, { message: i18nValidationMessage('validation.min_length') })
+  @MaxLength(MAX_QUERY_LENGTH, {
+    message: i18nValidationMessage('validation.max_length'),
+  })
   q: string;
 
   @ApiPropertyOptional({
@@ -36,8 +39,8 @@ export class SuggestionQueryDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(MAX_LIMIT)
+  @IsInt({ message: i18nValidationMessage('validation.is_int') })
+  @Min(1, { message: i18nValidationMessage('validation.min') })
+  @Max(MAX_LIMIT, { message: i18nValidationMessage('validation.max') })
   limit: number = DEFAULT_LIMIT;
 }

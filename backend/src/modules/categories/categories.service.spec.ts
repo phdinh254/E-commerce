@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
+import { I18nService } from 'nestjs-i18n';
 import { CategoriesService } from './categories.service';
 import { CategoriesRepository } from './categories.repository';
 import { CategoryEntity } from './entities/category.entity';
@@ -64,6 +65,7 @@ describe('CategoriesService', () => {
     };
     service = new CategoriesService(
       repository as unknown as CategoriesRepository,
+      { translate: jest.fn((key: string) => key) } as unknown as I18nService,
     );
   });
 

@@ -1,10 +1,10 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 import { ProductOptionsRepository } from './product-options.repository';
+import {
+  translatableConflictException,
+  translatableNotFoundException,
+} from '../../../common/exceptions/translatable-http-exceptions';
 import { CreateProductOptionDto } from './dto/create-product-option.dto';
 import { CreateOptionValueDto } from './dto/create-option-value.dto';
 import {
@@ -121,10 +121,11 @@ export class ProductOptionsService {
   ): Promise<ProductOptionEntity> {
     const option = await this.optionsRepository.findOptionById(optionId);
     if (!option || option.productId !== productId) {
-      throw new NotFoundException({
-        code: 'PRODUCT_OPTION_NOT_FOUND',
-        message: 'Không tìm thấy option của sản phẩm này',
-      });
+      throw translatableNotFoundException(
+        'PRODUCT_OPTION_NOT_FOUND',
+        'products.errors.option_not_found',
+        'Không tìm thấy option của sản phẩm này',
+      );
     }
     return option;
   }
@@ -159,10 +160,11 @@ export class ProductOptionsService {
       return await op();
     } catch (error) {
       if (this.isUniqueViolation(error)) {
-        throw new ConflictException({
-          code: 'PRODUCT_OPTION_OR_VALUE_ALREADY_EXISTS',
-          message: 'Tên option hoặc value đã tồn tại trong sản phẩm này',
-        });
+        throw translatableConflictException(
+          'PRODUCT_OPTION_OR_VALUE_ALREADY_EXISTS',
+          'products.errors.option_already_exists',
+          'Tên option hoặc value đã tồn tại trong sản phẩm này',
+        );
       }
       throw error;
     }

@@ -13,6 +13,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { i18nValidationMessage } from 'nestjs-i18n';
 import { CreateOptionValueDto } from './create-option-value.dto';
 
 export class CreateProductOptionDto {
@@ -20,16 +21,16 @@ export class CreateProductOptionDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @IsNotEmpty({ message: i18nValidationMessage('validation.is_not_empty') })
+  @MaxLength(100, { message: i18nValidationMessage('validation.max_length') })
   name: string;
 
   @ApiPropertyOptional({ default: 0, minimum: 0 })
   @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(10_000)
+  @IsInt({ message: i18nValidationMessage('validation.is_int') })
+  @Min(0, { message: i18nValidationMessage('validation.min') })
+  @Max(10_000, { message: i18nValidationMessage('validation.max') })
   displayOrder?: number;
 
   @ApiProperty({ type: [CreateOptionValueDto], minItems: 1 })

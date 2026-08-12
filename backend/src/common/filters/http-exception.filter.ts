@@ -5,15 +5,27 @@ import {
   HttpException,
   HttpStatus,
   Logger,
+  ValidationError,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { MulterError } from 'multer';
+import { I18nContext, I18nValidationException } from 'nestjs-i18n';
 import { ErrorResponseDto } from '../dto/error-response.dto';
 
 interface HttpExceptionBody {
   message?: string | string[];
   code?: string;
   error?: string;
+  /**
+   * Ch20-B200 — set by `src/common/exceptions/translatable-http-exceptions.ts`
+   * factories. When present, this filter re-resolves `message` for the
+   * current request's locale via `I18nContext`, overriding whatever literal
+   * `message` the exception body already carries (that literal stays only as
+   * a fallback for when no I18nContext is available, e.g. outside an HTTP
+   * request).
+   */
+  i18nKey?: string;
+  args?: Record<string, unknown>;
 }
 
 const DEFAULT_ERROR_CODE = 'INTERNAL_SERVER_ERROR';
@@ -63,6 +75,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const isHttpException = exception instanceof HttpException;
     const isMulterError = exception instanceof MulterError;
+    const isI18nValidationException =
+      exception instanceof I18nValidationException;
     const statusCode = isHttpException
       ? exception.getStatus()
       : isMulterError
@@ -76,6 +90,20 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     if (isMulterError) {
       message = MULTER_ERROR_MESSAGE[exception.code] ?? exception.message;
       code = exception.code;
+    } else if (isI18nValidationException) {
+      // Ch20-B201 — produced by main.ts's ValidationPipe exceptionFactory
+      // (i18nValidationErrorFactory). `.errors` already carry per-constraint
+      // messages translated to the current request's locale (or, if no
+      // I18nContext was available, the raw "key|json-args" string — handled
+      // gracefully by flattenValidationMessages below). Only translated
+      // message *text* is extracted here — never the raw class-validator
+      // `value`/`target`, which stay on the (discarded) error objects.
+      const messages = flattenValidationMessages(exception.errors);
+      code = STATUS_CODE_MAP[statusCode] ?? DEFAULT_ERROR_CODE;
+      if (messages.length > 0) {
+        message = messages[0];
+        details = messages;
+      }
     } else if (isHttpException) {
       const body = exception.getResponse();
       if (typeof body === 'string') {
@@ -90,6 +118,17 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         }
         code =
           typedBody.code ?? STATUS_CODE_MAP[statusCode] ?? DEFAULT_ERROR_CODE;
+
+        if (typedBody.i18nKey) {
+          const translated = translateOrUndefined(
+            typedBody.i18nKey,
+            typedBody.args,
+            host,
+          );
+          if (translated) {
+            message = translated;
+          }
+        }
       }
       if (code === DEFAULT_ERROR_CODE) {
         code = STATUS_CODE_MAP[statusCode] ?? DEFAULT_ERROR_CODE;
@@ -117,4 +156,43 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     response.status(statusCode).json(errorResponse);
   }
+}
+
+/**
+ * Ch20-B200 — resolves an i18n key against the current request's locale.
+ * `I18nContext.current()` reads from an `AsyncLocalStorage` populated by
+ * nestjs-i18n's middleware for the whole request lifecycle, so it is
+ * available here even though the originating exception was thrown deep
+ * inside a service, several `await`s away from any controller/decorator.
+ * `host` is also passed through as a fallback lookup path for the (rare)
+ * case where the async-local-storage context was lost.
+ * Returns `undefined` (never throws) if no context/translation is available,
+ * so the caller can fall back to the exception's literal `message`.
+ */
+function translateOrUndefined(
+  key: string,
+  args: Record<string, unknown> | undefined,
+  host: ArgumentsHost,
+): string | undefined {
+  try {
+    const i18n = I18nContext.current(host);
+    if (!i18n) return undefined;
+    const result = i18n.translate(key, args ? { args } : undefined);
+    return typeof result === 'string' ? result : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Ch20-B201 — flattens nestjs-i18n's (possibly nested, for DTO sub-objects)
+ * `I18nValidationError[]` into a flat list of *translated message strings
+ * only* — deliberately dropping `property`/`value`/`target`/`contexts` so no
+ * raw submitted value or class-validator internals ever reaches the client.
+ */
+function flattenValidationMessages(errors: ValidationError[]): string[] {
+  return errors.flatMap((error) => [
+    ...Object.values(error.constraints ?? {}),
+    ...flattenValidationMessages(error.children ?? []),
+  ]);
 }

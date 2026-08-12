@@ -12,6 +12,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { i18nValidationMessage } from 'nestjs-i18n';
 import { slugify } from '../../../common/utils/slug.util';
 
 const SLUG_MAX_LENGTH = 255;
@@ -24,9 +25,9 @@ export class CreateProductDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(255)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @IsNotEmpty({ message: i18nValidationMessage('validation.is_not_empty') })
+  @MaxLength(255, { message: i18nValidationMessage('validation.max_length') })
   name: string;
 
   /** Optional client-suggested slug — always normalized server-side. */
@@ -40,11 +41,13 @@ export class CreateProductDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? slugify(value) : value,
   )
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(SLUG_MAX_LENGTH)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @IsNotEmpty({ message: i18nValidationMessage('validation.is_not_empty') })
+  @MaxLength(SLUG_MAX_LENGTH, {
+    message: i18nValidationMessage('validation.max_length'),
+  })
   @Matches(SLUG_PATTERN, {
-    message: 'slug chỉ được chứa chữ thường, số và dấu gạch ngang',
+    message: i18nValidationMessage('validation.invalid_slug_format'),
   })
   slug?: string;
 
@@ -56,12 +59,11 @@ export class CreateProductDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toUpperCase() : value,
   )
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(64)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @IsNotEmpty({ message: i18nValidationMessage('validation.is_not_empty') })
+  @MaxLength(64, { message: i18nValidationMessage('validation.max_length') })
   @Matches(SKU_PATTERN, {
-    message:
-      'sku chỉ được chứa chữ hoa, số, dấu gạch ngang hoặc gạch dưới, không bắt đầu/kết thúc bằng ký tự đặc biệt',
+    message: i18nValidationMessage('validation.invalid_sku_format'),
   })
   sku: string;
 
@@ -70,8 +72,8 @@ export class CreateProductDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
-  @IsString()
-  @MaxLength(500)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @MaxLength(500, { message: i18nValidationMessage('validation.max_length') })
   shortDescription?: string;
 
   @ApiPropertyOptional()
@@ -79,40 +81,40 @@ export class CreateProductDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
-  @IsString()
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
   description?: string;
 
   /** Integer VND amount. 0 is allowed (e.g. promotional giveaways). */
   @ApiProperty({ example: 199000, minimum: 0, maximum: MAX_PRICE_VND })
-  @IsInt()
-  @Min(0)
-  @Max(MAX_PRICE_VND)
+  @IsInt({ message: i18nValidationMessage('validation.is_int') })
+  @Min(0, { message: i18nValidationMessage('validation.min') })
+  @Max(MAX_PRICE_VND, { message: i18nValidationMessage('validation.max') })
   price: number;
 
   @ApiPropertyOptional({ maxLength: 2048 })
   @IsOptional()
-  @IsString()
-  @MaxLength(2048)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @MaxLength(2048, { message: i18nValidationMessage('validation.max_length') })
   thumbnailUrl?: string;
 
   @ApiProperty({ description: 'ID danh mục — bắt buộc' })
-  @IsUUID()
+  @IsUUID(undefined, { message: i18nValidationMessage('validation.is_uuid') })
   categoryId: string;
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
-  @IsBoolean()
+  @IsBoolean({ message: i18nValidationMessage('validation.is_boolean') })
   isActive?: boolean;
 
   @ApiPropertyOptional({ default: false })
   @IsOptional()
-  @IsBoolean()
+  @IsBoolean({ message: i18nValidationMessage('validation.is_boolean') })
   isFeatured?: boolean;
 
   @ApiPropertyOptional({ default: 0, minimum: 0 })
   @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(1_000_000)
+  @IsInt({ message: i18nValidationMessage('validation.is_int') })
+  @Min(0, { message: i18nValidationMessage('validation.min') })
+  @Max(1_000_000, { message: i18nValidationMessage('validation.max') })
   featuredOrder?: number;
 }

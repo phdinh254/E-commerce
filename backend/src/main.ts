@@ -7,6 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
+import { i18nValidationErrorFactory } from 'nestjs-i18n';
 import helmet from 'helmet';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
@@ -47,6 +48,18 @@ async function bootstrap(): Promise<void> {
       forbidNonWhitelisted: true,
       transform: true,
       transformOptions: { enableImplicitConversion: true },
+      // Ch20-B201 — turns raw class-validator ValidationError[] into an
+      // I18nValidationException whose `.errors[].constraints` are already
+      // translated for the current request's locale (via I18nContext,
+      // populated by nestjs-i18n's middleware before this pipe runs).
+      // GlobalExceptionFilter (src/common/filters/http-exception.filter.ts)
+      // special-cases I18nValidationException to reshape it back into the
+      // same ErrorResponseDto the app always returned — this does not
+      // change the response shape, only how `message`/`details` are
+      // localized. DTOs that don't opt into `i18nValidationMessage(...)`
+      // keep their plain default text unchanged: an untranslated key falls
+      // back to itself (see nestjs-i18n's I18nService.translate).
+      exceptionFactory: i18nValidationErrorFactory,
     }),
   );
 

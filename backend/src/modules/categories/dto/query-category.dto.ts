@@ -10,6 +10,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { i18nValidationMessage } from 'nestjs-i18n';
 
 export const CATEGORY_SORT_FIELDS = [
   'name',
@@ -26,8 +27,8 @@ export class QueryCategoryDto {
   @ApiPropertyOptional({ default: DEFAULT_PAGE, minimum: 1 })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
-  @Min(1)
+  @IsInt({ message: i18nValidationMessage('validation.is_int') })
+  @Min(1, { message: i18nValidationMessage('validation.min') })
   page: number = DEFAULT_PAGE;
 
   @ApiPropertyOptional({
@@ -37,9 +38,9 @@ export class QueryCategoryDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(MAX_LIMIT)
+  @IsInt({ message: i18nValidationMessage('validation.is_int') })
+  @Min(1, { message: i18nValidationMessage('validation.min') })
+  @Max(MAX_LIMIT, { message: i18nValidationMessage('validation.max') })
   limit: number = DEFAULT_LIMIT;
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo tên danh mục' })
@@ -47,15 +48,15 @@ export class QueryCategoryDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
-  @IsString()
-  @MaxLength(255)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @MaxLength(255, { message: i18nValidationMessage('validation.max_length') })
   search?: string;
 
   @ApiPropertyOptional({
     description: 'Lọc theo danh mục cha trực tiếp (bỏ trống để lấy tất cả)',
   })
   @IsOptional()
-  @IsUUID()
+  @IsUUID(undefined, { message: i18nValidationMessage('validation.is_uuid') })
   parentId?: string;
 
   @ApiPropertyOptional({
@@ -63,11 +64,15 @@ export class QueryCategoryDto {
     default: 'displayOrder',
   })
   @IsOptional()
-  @IsIn(CATEGORY_SORT_FIELDS)
+  @IsIn(CATEGORY_SORT_FIELDS, {
+    message: i18nValidationMessage('validation.is_enum'),
+  })
   sortBy: CategorySortField = 'displayOrder';
 
   @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'ASC' })
   @IsOptional()
-  @IsIn(['ASC', 'DESC'])
+  @IsIn(['ASC', 'DESC'], {
+    message: i18nValidationMessage('validation.is_enum'),
+  })
   sortOrder: 'ASC' | 'DESC' = 'ASC';
 }

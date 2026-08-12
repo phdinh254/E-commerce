@@ -12,6 +12,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { i18nValidationMessage } from 'nestjs-i18n';
 import { slugify } from '../../../common/utils/slug.util';
 
 const SLUG_MAX_LENGTH = 255;
@@ -22,9 +23,9 @@ export class CreateCategoryDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(255)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @IsNotEmpty({ message: i18nValidationMessage('validation.is_not_empty') })
+  @MaxLength(255, { message: i18nValidationMessage('validation.max_length') })
   name: string;
 
   /**
@@ -42,11 +43,13 @@ export class CreateCategoryDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? slugify(value) : value,
   )
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(SLUG_MAX_LENGTH)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @IsNotEmpty({ message: i18nValidationMessage('validation.is_not_empty') })
+  @MaxLength(SLUG_MAX_LENGTH, {
+    message: i18nValidationMessage('validation.max_length'),
+  })
   @Matches(SLUG_PATTERN, {
-    message: 'slug chỉ được chứa chữ thường, số và dấu gạch ngang',
+    message: i18nValidationMessage('validation.invalid_slug_format'),
   })
   slug?: string;
 
@@ -55,32 +58,32 @@ export class CreateCategoryDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
-  @IsString()
-  @MaxLength(1000)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @MaxLength(1000, { message: i18nValidationMessage('validation.max_length') })
   description?: string;
 
   @ApiPropertyOptional({ maxLength: 2048 })
   @IsOptional()
-  @IsString()
-  @MaxLength(2048)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @MaxLength(2048, { message: i18nValidationMessage('validation.max_length') })
   imageUrl?: string;
 
   @ApiPropertyOptional({
     description: 'ID danh mục cha (bỏ trống để tạo danh mục gốc)',
   })
   @IsOptional()
-  @IsUUID()
+  @IsUUID(undefined, { message: i18nValidationMessage('validation.is_uuid') })
   parentId?: string;
 
   @ApiPropertyOptional({ default: 0, minimum: 0 })
   @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(1_000_000)
+  @IsInt({ message: i18nValidationMessage('validation.is_int') })
+  @Min(0, { message: i18nValidationMessage('validation.min') })
+  @Max(1_000_000, { message: i18nValidationMessage('validation.max') })
   displayOrder?: number;
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
-  @IsBoolean()
+  @IsBoolean({ message: i18nValidationMessage('validation.is_boolean') })
   isActive?: boolean;
 }

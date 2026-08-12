@@ -10,6 +10,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { i18nValidationMessage } from 'nestjs-i18n';
 
 export const PRODUCT_SORT_FIELDS = [
   'relevance',
@@ -28,8 +29,8 @@ export class QueryProductDto {
   @ApiPropertyOptional({ default: DEFAULT_PAGE, minimum: 1 })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
-  @Min(1)
+  @IsInt({ message: i18nValidationMessage('validation.is_int') })
+  @Min(1, { message: i18nValidationMessage('validation.min') })
   page: number = DEFAULT_PAGE;
 
   @ApiPropertyOptional({
@@ -39,9 +40,9 @@ export class QueryProductDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(MAX_LIMIT)
+  @IsInt({ message: i18nValidationMessage('validation.is_int') })
+  @Min(1, { message: i18nValidationMessage('validation.min') })
+  @Max(MAX_LIMIT, { message: i18nValidationMessage('validation.max') })
   limit: number = DEFAULT_LIMIT;
 
   /**
@@ -59,13 +60,15 @@ export class QueryProductDto {
       ? value.trim().replace(/\s+/g, ' ').toLowerCase()
       : value,
   )
-  @IsString()
-  @MaxLength(MAX_SEARCH_LENGTH)
+  @IsString({ message: i18nValidationMessage('validation.is_string') })
+  @MaxLength(MAX_SEARCH_LENGTH, {
+    message: i18nValidationMessage('validation.max_length'),
+  })
   search?: string;
 
   @ApiPropertyOptional({ description: 'Lọc theo danh mục' })
   @IsOptional()
-  @IsUUID()
+  @IsUUID(undefined, { message: i18nValidationMessage('validation.is_uuid') })
   categoryId?: string;
 
   @ApiPropertyOptional({
@@ -74,12 +77,16 @@ export class QueryProductDto {
       '"relevance" chỉ có ý nghĩa khi có "search"; nếu bỏ trống, mặc định là relevance khi có search, ngược lại là createdAt',
   })
   @IsOptional()
-  @IsIn(PRODUCT_SORT_FIELDS)
+  @IsIn(PRODUCT_SORT_FIELDS, {
+    message: i18nValidationMessage('validation.is_enum'),
+  })
   sortBy?: ProductSortField;
 
   @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC' })
   @IsOptional()
-  @IsIn(['ASC', 'DESC'])
+  @IsIn(['ASC', 'DESC'], {
+    message: i18nValidationMessage('validation.is_enum'),
+  })
   sortOrder: 'ASC' | 'DESC' = 'DESC';
 
   @ApiPropertyOptional({
@@ -88,8 +95,8 @@ export class QueryProductDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
-  @Min(0)
+  @IsInt({ message: i18nValidationMessage('validation.is_int') })
+  @Min(0, { message: i18nValidationMessage('validation.min') })
   minPrice?: number;
 
   @ApiPropertyOptional({
@@ -98,7 +105,7 @@ export class QueryProductDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt()
-  @Min(0)
+  @IsInt({ message: i18nValidationMessage('validation.is_int') })
+  @Min(0, { message: i18nValidationMessage('validation.min') })
   maxPrice?: number;
 }
