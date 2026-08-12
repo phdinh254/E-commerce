@@ -40,5 +40,17 @@ export const queryKeys = {
     // either way, and would leave a stale vi-locale entry behind after a
     // user switches locale instead of reusing what's already cached.
     dashboardMetrics: ["admin", "dashboard-metrics"] as const,
+    // Opposite locale-inclusion decision from dashboardMetrics above, on
+    // purpose: admin product data DOES carry locale-resolved text (`name`,
+    // `shortDescription`, `description`), so — exactly like
+    // `queryKeys.products.list`/`.detail` — locale is normalized into the
+    // key so vi/en never collide in the cache.
+    products: {
+      all: ["admin", "products"] as const,
+      list: (locale: string, filters: Record<string, unknown>) =>
+        ["admin", "products", "list", normalizeLocale(locale), filters] as const,
+      detail: (locale: string, id: string) =>
+        ["admin", "products", "detail", normalizeLocale(locale), id] as const,
+    },
   },
 };

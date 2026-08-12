@@ -15,4 +15,20 @@ describe("localized query keys", () => {
   it("keeps images locale-neutral because backend altText is not localized", () => {
     expect(queryKeys.products.images("p1")).toEqual(["products", "images", "p1"]);
   });
+
+  it("dashboard metrics stays locale-neutral (no translatable text in the response)", () => {
+    expect(queryKeys.admin.dashboardMetrics).toEqual(["admin", "dashboard-metrics"]);
+  });
+
+  it("admin products DOES normalize locale into list/detail keys, unlike dashboardMetrics, because the response has locale-resolved name/description text", () => {
+    expect(queryKeys.admin.products.list("EN-us", { page: 1 })).toEqual([
+      "admin",
+      "products",
+      "list",
+      "en",
+      { page: 1 },
+    ]);
+    expect(queryKeys.admin.products.detail("fr", "p1")).toEqual(["admin", "products", "detail", "vi", "p1"]);
+    expect(queryKeys.admin.products.all).toEqual(["admin", "products"]);
+  });
 });

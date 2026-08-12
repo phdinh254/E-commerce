@@ -1,0 +1,99 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { AdminProductEditView } from "./admin-product-edit-view";
+import { useAdminProductDetail } from "@/lib/hooks/use-admin-product-detail";
+import { useCategories } from "@/lib/hooks/use-categories";
+import { useCreateAdminProduct } from "@/lib/hooks/use-create-admin-product";
+import { useUpdateAdminProduct } from "@/lib/hooks/use-update-admin-product";
+import { IntlTestProvider } from "@/test/intl-test-provider";
+import type { AdminProduct } from "@/lib/api/admin-products";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("@/lib/hooks/use-admin-product-detail", () => ({ useAdminProductDetail: vi.fn() }));
+vi.mock("@/lib/hooks/use-categories");
+vi.mock("@/lib/hooks/use-create-admin-product", () => ({ useCreateAdminProduct: vi.fn() }));
+vi.mock("@/lib/hooks/use-update-admin-product", () => ({ useUpdateAdminProduct: vi.fn() }));
+
+const PRODUCT: AdminProduct = {
+  id: "p1",
+  name: "Áo thun nam",
+  slug: "ao-thun-nam",
+  sku: "ATN-001",
+  shortDescription: null,
+  description: null,
+  price: 199000,
+  thumbnailUrl: null,
+  isActive: true,
+  isFeatured: false,
+  featuredOrder: 0,
+  category: null,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  resolvedLocale: "vi",
+};
+
+function renderView() {
+  return render(
+    <IntlTestProvider locale="vi">
+      <AdminProductEditView id="p1" />
+    </IntlTestProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(useCategories).mockReturnValue({ data: [] } as never);
+  vi.mocked(useCreateAdminProduct).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
+  vi.mocked(useUpdateAdminProduct).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
+});
+
+describe("AdminProductEditView", () => {
+  it("shows a loading skeleton while the product is being fetched", () => {
+    vi.mocked(useAdminProductDetail).mockReturnValue({
+      isPending: true,
+      isError: false,
+      isFetching: true,
+      data: undefined,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+
+    renderView();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
+  it("shows a clear not-found state (with a link back to the list) on a real 404, not a crash", () => {
+    const notFound = Object.assign(new Error("not found"), {
+      isAxiosError: true,
+      response: { status: 404, data: {} },
+      toJSON: () => ({}),
+    });
+    vi.mocked(useAdminProductDetail).mockReturnValue({
+      isPending: false,
+      isError: true,
+      isFetching: false,
+      data: undefined,
+      error: notFound,
+      refetch: vi.fn(),
+    } as never);
+
+    renderView();
+    expect(screen.getByText("Không tìm thấy sản phẩm")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Về danh sách sản phẩm" })).toHaveAttribute("href", "/admin/products");
+  });
+
+  it("renders the ProductForm pre-filled once the product loads", async () => {
+    vi.mocked(useAdminProductDetail).mockReturnValue({
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      data: PRODUCT,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+
+    renderView();
+    await waitFor(() => expect(screen.getByLabelText("Tên sản phẩm")).toHaveValue("Áo thun nam"));
+  });
+});
