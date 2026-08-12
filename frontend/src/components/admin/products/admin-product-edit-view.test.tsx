@@ -16,6 +16,10 @@ import { useAdminProductVariants } from "@/lib/hooks/use-admin-product-variants"
 import { useCreateAdminProductVariant } from "@/lib/hooks/use-create-admin-product-variant";
 import { useUpdateAdminProductVariant } from "@/lib/hooks/use-update-admin-product-variant";
 import { useAdminVariantAuditLogs } from "@/lib/hooks/use-admin-variant-audit-logs";
+import { useAdminProductAttributes } from "@/lib/hooks/use-admin-product-attributes";
+import { useCreateAdminProductAttribute } from "@/lib/hooks/use-create-admin-product-attribute";
+import { useUpdateAdminProductAttribute } from "@/lib/hooks/use-update-admin-product-attribute";
+import { useDeleteAdminProductAttribute } from "@/lib/hooks/use-delete-admin-product-attribute";
 import { IntlTestProvider } from "@/test/intl-test-provider";
 import type { AdminProduct } from "@/lib/api/admin-products";
 
@@ -42,6 +46,13 @@ vi.mock("@/lib/hooks/use-admin-product-variants", () => ({ useAdminProductVarian
 vi.mock("@/lib/hooks/use-create-admin-product-variant", () => ({ useCreateAdminProductVariant: vi.fn() }));
 vi.mock("@/lib/hooks/use-update-admin-product-variant", () => ({ useUpdateAdminProductVariant: vi.fn() }));
 vi.mock("@/lib/hooks/use-admin-variant-audit-logs", () => ({ useAdminVariantAuditLogs: vi.fn() }));
+// ProductAttributesManager (rendered once a product has loaded) owns its own
+// attribute-list/create/edit/delete hooks and tests — stubbed here for the
+// same reason as the image/variant hooks above.
+vi.mock("@/lib/hooks/use-admin-product-attributes", () => ({ useAdminProductAttributes: vi.fn() }));
+vi.mock("@/lib/hooks/use-create-admin-product-attribute", () => ({ useCreateAdminProductAttribute: vi.fn() }));
+vi.mock("@/lib/hooks/use-update-admin-product-attribute", () => ({ useUpdateAdminProductAttribute: vi.fn() }));
+vi.mock("@/lib/hooks/use-delete-admin-product-attribute", () => ({ useDeleteAdminProductAttribute: vi.fn() }));
 
 const PRODUCT: AdminProduct = {
   id: "p1",
@@ -107,6 +118,16 @@ beforeEach(() => {
     isError: false,
     data: { items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 1 } },
   } as never);
+  vi.mocked(useAdminProductAttributes).mockReturnValue({
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    data: [],
+    refetch: vi.fn(),
+  } as never);
+  vi.mocked(useCreateAdminProductAttribute).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
+  vi.mocked(useUpdateAdminProductAttribute).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
+  vi.mocked(useDeleteAdminProductAttribute).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never);
 });
 
 describe("AdminProductEditView", () => {

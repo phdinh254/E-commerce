@@ -31,4 +31,8 @@ describe("localized query keys", () => {
     expect(queryKeys.admin.products.detail("fr", "p1")).toEqual(["admin", "products", "detail", "vi", "p1"]);
     expect(queryKeys.admin.products.all).toEqual(["admin", "products"]);
   });
+
+  it("admin product attributes DOES normalize locale, same as .options/.variants, because name/value are i18n-resolved", () => {
+    expect(queryKeys.admin.products.attributes("EN-us", "p1")).toEqual(["admin", "products", "attributes", "en", "p1"]);
+  });
 });

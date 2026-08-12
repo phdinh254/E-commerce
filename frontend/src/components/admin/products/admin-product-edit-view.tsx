@@ -7,6 +7,7 @@ import { StatePanel } from "@/components/feedback/state-panel";
 import { ProductForm } from "@/components/admin/products/product-form";
 import { ProductImagesManager } from "@/components/admin/products/product-images-manager";
 import { ProductVariantsManager } from "@/components/admin/products/product-variants-manager";
+import { ProductAttributesManager } from "@/components/admin/products/product-attributes-manager";
 import { useAdminProductDetail } from "@/lib/hooks/use-admin-product-detail";
 
 function EditFormSkeleton() {
@@ -68,6 +69,7 @@ export function AdminProductEditView({ id }: { id: string }) {
       <ProductForm product={data} />
       <ProductImagesManager productId={data.id} />
       <ProductVariantsManager productId={data.id} />
+      <ProductAttributesManager productId={data.id} />
     </>
   );
 }
