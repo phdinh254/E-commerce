@@ -128,6 +128,31 @@
     "productImages": "Product images",
     "toggleTheme": "Switch between light and dark theme"
   },
+  "Admin": {
+    "brandTitle": "SEN Admin",
+    "brandSubtitle": "Operations center",
+    "headerTitle": "Admin area",
+    "headerSubtitle": "Operations and order data",
+    "backToStore": "View store",
+    "openMobileNav": "Open admin navigation",
+    "mobileNavTitle": "SEN Admin",
+    "mobileNavDescription": "Navigate the operations area.",
+    "navLabel": "Admin",
+    "nav": {
+      "dashboard": "Dashboard",
+      "products": "Products"
+    },
+    "userMenu": {
+      "label": "{name}'s account menu",
+      "logout": "Sign out"
+    },
+    "loading": "Loading admin area...",
+    "unauthorized": {
+      "title": "You don't have access",
+      "description": "This area is for administrators only. If you believe this is a mistake, please contact a system administrator.",
+      "backToStore": "Back to store"
+    }
+  },
   "Errors": {
     "connection": "There was a problem connecting to the server. Please try again.",
     "loadRelatedProducts": "There was a problem loading the list. Please try again.",

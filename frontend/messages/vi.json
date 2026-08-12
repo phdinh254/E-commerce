@@ -128,6 +128,31 @@
     "productImages": "Ảnh sản phẩm",
     "toggleTheme": "Chuyển giao diện sáng hoặc tối"
   },
+  "Admin": {
+    "brandTitle": "Quản trị SEN",
+    "brandSubtitle": "Trung tâm vận hành",
+    "headerTitle": "Khu vực quản trị",
+    "headerSubtitle": "Dữ liệu vận hành và đơn hàng",
+    "backToStore": "Xem cửa hàng",
+    "openMobileNav": "Mở điều hướng quản trị",
+    "mobileNavTitle": "Quản trị SEN",
+    "mobileNavDescription": "Điều hướng khu vực vận hành.",
+    "navLabel": "Quản trị",
+    "nav": {
+      "dashboard": "Tổng quan",
+      "products": "Sản phẩm"
+    },
+    "userMenu": {
+      "label": "Menu tài khoản của {name}",
+      "logout": "Đăng xuất"
+    },
+    "loading": "Đang tải khu vực quản trị...",
+    "unauthorized": {
+      "title": "Bạn không có quyền truy cập",
+      "description": "Khu vực này chỉ dành cho quản trị viên. Nếu bạn cho rằng đây là nhầm lẫn, vui lòng liên hệ quản trị hệ thống.",
+      "backToStore": "Quay lại cửa hàng"
+    }
+  },
   "Errors": {
     "connection": "Đã có lỗi xảy ra khi kết nối máy chủ. Vui lòng thử lại.",
     "loadRelatedProducts": "Đã có lỗi xảy ra khi tải danh sách. Vui lòng thử lại.",
