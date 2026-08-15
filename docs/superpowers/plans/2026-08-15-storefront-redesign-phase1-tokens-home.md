@@ -556,7 +556,13 @@ describe("useHomeProducts", () => {
   });
 
   it("reports isError when either query fails", async () => {
-    vi.mocked(productsApi.list).mockRejectedValue(new Error("network down"));
+    // Axios-shaped with a 4xx status, not a plain Error — isRetryableError
+    // treats a plain (non-Axios) error as retryable, and the hook's retry
+    // option overrides the QueryClient wrapper's retry:false default, so a
+    // plain Error here would trigger a real ~1000ms backoff retry and race
+    // past waitFor's default timeout. Same convention already used in
+    // use-product-detail.test.tsx for this exact reason.
+    vi.mocked(productsApi.list).mockRejectedValue({ isAxiosError: true, response: { status: 400 } });
 
     const { result } = renderHook(() => useHomeProducts(), { wrapper });
 
