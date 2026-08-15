@@ -823,9 +823,11 @@ describe("HomePage", () => {
       // as its own text label, and buildProduct's default category name
       // ("Áo thun") would otherwise collide with the leaf-category tile's
       // heading text above, making getByText("Áo thun") match multiple
-      // elements and throw.
-      newest: [buildProduct({ id: "n1", name: "Sản phẩm mới", slug: "san-pham-moi", category: null })],
-      featured: [buildProduct({ id: "f1", name: "Sản phẩm nổi bật", slug: "san-pham-noi-bat", category: null })],
+      // elements and throw. Product names deliberately avoid every static
+      // copy string in page.tsx (e.g. NOT "Sản phẩm nổi bật", which is the
+      // featured section's own <h2> text) for the same exact-match reason.
+      newest: [buildProduct({ id: "n1", name: "Áo thun kiểm thử A", slug: "ao-thun-kiem-thu-a", category: null })],
+      featured: [buildProduct({ id: "f1", name: "Áo thun kiểm thử B", slug: "ao-thun-kiem-thu-b", category: null })],
       isLoading: false,
       isError: false,
       refetch: vi.fn(),
@@ -835,8 +837,8 @@ describe("HomePage", () => {
 
     expect(screen.getByText("Áo thun")).toBeInTheDocument();
     expect(screen.getByText("Quần jean")).toBeInTheDocument();
-    expect(screen.getByText("Sản phẩm mới")).toBeInTheDocument();
-    expect(screen.getByText("Sản phẩm nổi bật")).toBeInTheDocument();
+    expect(screen.getByText("Áo thun kiểm thử A")).toBeInTheDocument();
+    expect(screen.getByText("Áo thun kiểm thử B")).toBeInTheDocument();
   });
 
   it("excludes a parent category that has a child in the list", () => {
