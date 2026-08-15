@@ -819,8 +819,13 @@ describe("HomePage", () => {
       isError: false,
     } as ReturnType<typeof useCategories>);
     vi.mocked(useHomeProducts).mockReturnValue({
-      newest: [buildProduct({ id: "n1", name: "Sản phẩm mới", slug: "san-pham-moi" })],
-      featured: [buildProduct({ id: "f1", name: "Sản phẩm nổi bật", slug: "san-pham-noi-bat" })],
+      // category: null on both — CatalogProductCard renders product.category.name
+      // as its own text label, and buildProduct's default category name
+      // ("Áo thun") would otherwise collide with the leaf-category tile's
+      // heading text above, making getByText("Áo thun") match multiple
+      // elements and throw.
+      newest: [buildProduct({ id: "n1", name: "Sản phẩm mới", slug: "san-pham-moi", category: null })],
+      featured: [buildProduct({ id: "f1", name: "Sản phẩm nổi bật", slug: "san-pham-noi-bat", category: null })],
       isLoading: false,
       isError: false,
       refetch: vi.fn(),
