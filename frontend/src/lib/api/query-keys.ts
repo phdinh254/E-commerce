@@ -5,6 +5,7 @@ export const queryKeys = {
   products: {
     all: ["products"] as const,
     list: (locale: string, filters: Record<string, unknown>) => ["products", "list", normalizeLocale(locale), filters] as const,
+    featured: (locale: string, limit: number) => ["products", "featured", normalizeLocale(locale), limit] as const,
     detail: (locale: string, slug: string) => ["products", "detail", normalizeLocale(locale), slug] as const,
     variants: (locale: string, productId: string) => ["products", "variants", normalizeLocale(locale), productId] as const,
     images: (productId: string) => ["products", "images", productId] as const,

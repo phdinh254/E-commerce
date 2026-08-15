@@ -4,9 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NextIntlClientProvider } from "next-intl";
 import { useHomeProducts } from "./use-home-products";
 import { productsApi } from "@/lib/api/products";
-import type { CatalogProduct, PaginatedProducts } from "@/types/catalog";
+import type { CatalogProduct, FeaturedProduct, PaginatedProducts } from "@/types/catalog";
 
-vi.mock("@/lib/api/products", () => ({ productsApi: { list: vi.fn() } }));
+vi.mock("@/lib/api/products", () => ({ productsApi: { list: vi.fn(), featured: vi.fn() } }));
 
 function buildProduct(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
   return {
@@ -27,6 +27,19 @@ function buildProduct(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
   };
 }
 
+function buildFeaturedProduct(overrides: Partial<FeaturedProduct> = {}): FeaturedProduct {
+  return {
+    id: "feat-1",
+    name: "Áo thun basic đen",
+    slug: "ao-thun-basic-den",
+    price: 150000,
+    thumbnailUrl: null,
+    shortDescription: null,
+    category: { id: "cat-1", name: "Áo thun", slug: "ao-thun" },
+    ...overrides,
+  };
+}
+
 function paginated(items: CatalogProduct[]): PaginatedProducts {
   return { items, meta: { page: 1, limit: items.length, total: items.length, totalPages: 1 } };
 }
@@ -43,19 +56,14 @@ function wrapper({ children }: { children: React.ReactNode }) {
 describe("useHomeProducts", () => {
   beforeEach(() => {
     vi.mocked(productsApi.list).mockReset();
+    vi.mocked(productsApi.featured).mockReset();
   });
 
-  it("returns the newest products and only the featured ones from the pool", async () => {
+  it("returns the newest products and the featured products from the dedicated endpoint", async () => {
     const newest = [buildProduct({ id: "n1" }), buildProduct({ id: "n2" })];
-    const pool = [
-      buildProduct({ id: "f1", isFeatured: true }),
-      buildProduct({ id: "f2", isFeatured: false }),
-      buildProduct({ id: "f3", isFeatured: true }),
-    ];
-    vi.mocked(productsApi.list).mockImplementation((query) => {
-      if (query.limit === 4) return Promise.resolve(paginated(newest));
-      return Promise.resolve(paginated(pool));
-    });
+    const featured = [buildFeaturedProduct({ id: "f1" }), buildFeaturedProduct({ id: "f3" })];
+    vi.mocked(productsApi.list).mockResolvedValue(paginated(newest));
+    vi.mocked(productsApi.featured).mockResolvedValue(featured);
 
     const { result } = renderHook(() => useHomeProducts(), { wrapper });
 
@@ -71,7 +79,8 @@ describe("useHomeProducts", () => {
     // plain Error here would trigger a real ~1000ms backoff retry and race
     // past waitFor's default timeout. Same convention already used in
     // use-product-detail.test.tsx for this exact reason.
-    vi.mocked(productsApi.list).mockRejectedValue({ isAxiosError: true, response: { status: 400 } });
+    vi.mocked(productsApi.list).mockResolvedValue(paginated([]));
+    vi.mocked(productsApi.featured).mockRejectedValue({ isAxiosError: true, response: { status: 400 } });
 
     const { result } = renderHook(() => useHomeProducts(), { wrapper });
 

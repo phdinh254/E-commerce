@@ -137,3 +137,36 @@ describe("productsApi.getBySlug", () => {
     await expect(productsApi.getBySlug("missing", "vi")).rejects.toThrow("not found");
   });
 });
+
+describe("productsApi.featured", () => {
+  it("calls GET /products/featured with the limit and returns the response data", async () => {
+    const featured = [{ id: "p1", name: "Áo thun", slug: "ao-thun", price: 150000, thumbnailUrl: null, shortDescription: null, category: null }];
+    const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: featured });
+
+    const result = await productsApi.featured(4, "en");
+
+    expect(get).toHaveBeenCalledWith("/products/featured", {
+      params: { limit: 4 },
+      signal: undefined,
+      headers: { "Accept-Language": "en" },
+    });
+    expect(result).toBe(featured);
+  });
+
+  it("forwards the AbortSignal", async () => {
+    const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: [] });
+    const controller = new AbortController();
+
+    await productsApi.featured(4, "vi", controller.signal);
+
+    expect(get).toHaveBeenCalledWith(
+      "/products/featured",
+      expect.objectContaining({ signal: controller.signal }),
+    );
+  });
+
+  it("does not swallow errors", async () => {
+    vi.spyOn(apiClient, "get").mockRejectedValue(new Error("network down"));
+    await expect(productsApi.featured(4, "vi")).rejects.toThrow("network down");
+  });
+});

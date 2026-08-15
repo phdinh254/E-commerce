@@ -1,6 +1,6 @@
 import { apiClient, localeRequestConfig } from "@/lib/api/client";
 import type { AppLocale } from "@/i18n/locale";
-import type { PaginatedProducts, ProductListQuery } from "@/types/catalog";
+import type { FeaturedProduct, PaginatedProducts, ProductListQuery } from "@/types/catalog";
 import type { ProductDetail } from "@/types/product-detail";
 
 /**
@@ -68,6 +68,16 @@ export const productsApi = {
       `/products/slug/${encodeURIComponent(slug)}`,
       { signal, ...localeRequestConfig(locale) },
     );
+    return response.data;
+  },
+
+  /** GET /products/featured — public, backend-cached; already sorted by featuredOrder ASC, updatedAt DESC, id ASC. */
+  async featured(limit: number, locale: AppLocale, signal?: AbortSignal): Promise<FeaturedProduct[]> {
+    const response = await apiClient.get<FeaturedProduct[]>("/products/featured", {
+      params: { limit },
+      signal,
+      ...localeRequestConfig(locale),
+    });
     return response.data;
   },
 };

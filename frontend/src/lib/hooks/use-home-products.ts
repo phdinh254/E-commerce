@@ -6,12 +6,10 @@ import { useLocale } from "next-intl";
 import { normalizeLocale } from "@/i18n/locale";
 import { productsApi } from "@/lib/api/products";
 import { queryKeys } from "@/lib/api/query-keys";
+import type { CatalogProduct, FeaturedProduct } from "@/types/catalog";
 
 const NEWEST_LIMIT = 4;
-// Comfortably above the current catalog's product count, so filtering this
-// pool for isFeatured never misses a featured product that fell off the
-// page — there is no isFeatured filter param on the list endpoint.
-const FEATURED_POOL_LIMIT = 20;
+const FEATURED_LIMIT = 4;
 
 function isRetryableError(error: unknown): boolean {
   if (isAxiosError(error)) {
@@ -19,6 +17,33 @@ function isRetryableError(error: unknown): boolean {
     return error.response.status >= 500;
   }
   return true;
+}
+
+/**
+ * CatalogProductCard (what CatalogProductGrid renders) only reads
+ * id/name/slug/price/thumbnailUrl/category — every field FeaturedProduct
+ * already carries. The other CatalogProduct fields (sku, isActive,
+ * isFeatured, description, createdAt, updatedAt) are never read for these
+ * cards; this adapter fills them with inert placeholders purely to satisfy
+ * CatalogProductGrid's CatalogProduct[] prop type without widening that
+ * type or touching the already-reviewed CatalogProductCard component.
+ */
+function toCatalogProduct(product: FeaturedProduct): CatalogProduct {
+  return {
+    id: product.id,
+    name: product.name,
+    slug: product.slug,
+    sku: "",
+    shortDescription: product.shortDescription,
+    description: null,
+    price: product.price,
+    thumbnailUrl: product.thumbnailUrl,
+    isActive: true,
+    isFeatured: true,
+    category: product.category,
+    createdAt: "",
+    updatedAt: "",
+  };
 }
 
 export function useHomeProducts() {
@@ -32,23 +57,21 @@ export function useHomeProducts() {
     retry,
   });
 
-  const featuredPoolQuery = useQuery({
-    queryKey: queryKeys.products.list(locale, { sortBy: "createdAt", sortOrder: "DESC", limit: FEATURED_POOL_LIMIT }),
-    queryFn: ({ signal }) => productsApi.list({ sortBy: "createdAt", sortOrder: "DESC", limit: FEATURED_POOL_LIMIT }, locale, signal),
+  const featuredQuery = useQuery({
+    queryKey: queryKeys.products.featured(locale, FEATURED_LIMIT),
+    queryFn: ({ signal }) => productsApi.featured(FEATURED_LIMIT, locale, signal),
     staleTime: 60_000,
     retry,
   });
 
-  const featured = (featuredPoolQuery.data?.items ?? []).filter((product) => product.isFeatured).slice(0, 4);
-
   return {
     newest: newestQuery.data?.items ?? [],
-    featured,
-    isLoading: newestQuery.isLoading || featuredPoolQuery.isLoading,
-    isError: newestQuery.isError || featuredPoolQuery.isError,
+    featured: (featuredQuery.data ?? []).map(toCatalogProduct),
+    isLoading: newestQuery.isLoading || featuredQuery.isLoading,
+    isError: newestQuery.isError || featuredQuery.isError,
     refetch: () => {
       void newestQuery.refetch();
-      void featuredPoolQuery.refetch();
+      void featuredQuery.refetch();
     },
   };
 }

@@ -28,6 +28,16 @@ export interface CatalogProduct {
   updatedAt: string;
 }
 
+export interface FeaturedProduct {
+  id: string;
+  name: string;
+  slug: string;
+  price: number;
+  thumbnailUrl: string | null;
+  shortDescription: string | null;
+  category: CategoryRef | null;
+}
+
 export interface PaginationMeta {
   page: number;
   limit: number;
