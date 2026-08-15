@@ -68,6 +68,7 @@ Foundational files: `frontend/src/app/globals.css` (all tokens), `frontend/src/a
 ## Risks / Things To Watch
 
 - **Shared tokens affect admin visually.** `globals.css` is global, so admin buttons/badges/focus rings will pick up the new green automatically even though admin isn't being restructured. Treated as a feature (brand consistency), not a bug — called out here so it isn't a surprise mid-implementation.
+- **`--font-heading` also affects admin, not just the storefront (discovered during implementation, not anticipated here originally).** Four shadcn primitives already hardcode `font-heading` on their titles — `dialog.tsx`, `sheet.tsx`, `alert-dialog.tsx`, `card.tsx` — so repointing the token to Fraunces changed dialog/sheet/alert-dialog titles across ~10 files, 5 of them admin (`admin-shell.tsx`, `admin-product-list.tsx`, the attribute/image/variant managers). Surfaced to the user at final review; decision: accept it, Fraunces applies app-wide including admin until a dedicated admin redesign revisits it.
 - **Contrast.** Moving primary from blue (`oklch(0.49 0.19 258)`) to a darker green changes the contrast math for primary-colored button/badge text. Must verify WCAG AA contrast in both light and dark mode after picking final OKLCH values, not just eyeball it.
 - **Font loading cost.** Adding Fraunces is one more `next/font` family; keep it to the weights actually used (likely 2: a regular/medium body-heading weight and a semibold/bold display weight) to avoid bloating the font payload.
 
