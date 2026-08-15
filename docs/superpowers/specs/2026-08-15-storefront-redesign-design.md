@@ -4,7 +4,9 @@
 
 **Scope:** Storefront only — `frontend/src/app/(store)/*` (home, catalog/`products`, product detail, cart, checkout, account/orders/addresses). Admin panel (`frontend/src/app/admin/*`) is an explicit follow-up project, tracked separately; it is **not** touched structurally here, though it will visually inherit the new color tokens since tokens are shared (see Risks).
 
-**Non-goals:** No backend changes. No changes to business logic, data fetching, hooks, routing, or checkout/payment flow. No new pages. No admin page work (brands/categories/customers/inventory/reviews/audit-log stubs stay out of scope).
+**Non-goals:** No backend changes. No changes to business logic, hooks, routing, or checkout/payment flow, **except** the home page's data source (see amendment below). No new pages. No admin page work (brands/categories/customers/inventory/reviews/audit-log stubs stay out of scope).
+
+**Amendment (post-approval, during plan-writing):** planning uncovered that the home page (`app/(store)/page.tsx`) reads from `commerceRepository`, a mock-data layer (`lib/data/mock-data.ts`, explicitly flagged `catalog: "mock"` with a `// TODO(api): Replace each mock branch when its backend endpoint exists` comment) — a completely different, tech-gadget-themed dataset from the real apparel catalog the `/products` page already reads from the real API. Retheme-only work on the home page would still show fake tech products. The user chose to wire the home page to the real product/category API (the same one `/products` uses) instead of just re-skinning the mock data. This is a data-fetching change and is a deliberate, approved exception to the non-goal above — scoped narrowly to the home page's product/category source, nothing else.
 
 ## Why
 
