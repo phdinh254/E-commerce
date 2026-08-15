@@ -7,6 +7,7 @@ const { getLocaleMock, getMessagesMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("next/font/google", () => ({
+  Fraunces: () => ({ variable: "font-fraunces" }),
   Geist: () => ({ variable: "font-sans" }),
   Geist_Mono: () => ({ variable: "font-mono" }),
 }));
