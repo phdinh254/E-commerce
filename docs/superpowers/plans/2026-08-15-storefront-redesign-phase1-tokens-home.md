@@ -415,7 +415,18 @@ describe("selectLeafCategories", () => {
       buildCategory({ id: "6", slug: "phu-kien", displayOrder: 3 }),
     ];
     const result = selectLeafCategories(categories);
-    expect(result.map((c) => c.slug)).toEqual(["ao-thun", "quan-jean", "thoi-trang-nu", "giay-dep", "phu-kien"]);
+    // displayOrder is scoped per-parent in the real data (ao-thun/quan-jean
+    // are siblings under thoi-trang-nam with their own 0/1 order, separate
+    // from top-level siblings' 0/1/2/3), so ties across different parents
+    // are expected here (thoi-trang-nu and quan-jean both have
+    // displayOrder: 1). Array.prototype.sort is a stable sort (guaranteed
+    // since ES2019), so ties keep their relative input order rather than
+    // being resolved by any secondary key: after filtering out
+    // "thoi-trang-nam", the remaining input order is
+    // [thoi-trang-nu, ao-thun, quan-jean, giay-dep, phu-kien] — sorting
+    // that by displayOrder (0, 1, 1, 2, 3) puts ao-thun first, then
+    // preserves thoi-trang-nu before quan-jean on the tie.
+    expect(result.map((c) => c.slug)).toEqual(["ao-thun", "thoi-trang-nu", "quan-jean", "giay-dep", "phu-kien"]);
   });
 });
 ```
